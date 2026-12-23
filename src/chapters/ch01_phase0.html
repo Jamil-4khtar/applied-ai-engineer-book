@@ -1,0 +1,442 @@
+<!-- CHAPTER 1: PHASE 0 — LANGUAGE BRIDGE -->
+<section id="ch01_phase0" class="chapter" data-running-left="Chapter 1 · Phase 0" data-running-right="Language Bridge">
+  <div class="chapter-header">
+    <p class="chapter-eyebrow">Chapter 1 · Phase 0</p>
+    <h1 class="chapter-title">Language Bridge: TypeScript, Zod, Python, Pydantic &amp; Streaming</h1>
+    <p class="chapter-lead">
+      AI engineering sits across two worlds: web apps (TypeScript) and AI servers (Python). In this phase you build the shared foundation for both and ship <strong>Copilot v0</strong>, a streaming backend endpoint.
+    </p>
+    <div class="chapter-meta">
+      <span class="badge badge-accent">3 Sprints · 4–6 Hours</span>
+      <span class="badge">Copilot v0</span>
+      <span class="badge badge-warn">Autocomplete OFF</span>
+    </div>
+  </div>
+
+  <div class="callout rule">
+    <p class="callout-title">Why We Learn Zod and Pydantic First</p>
+    <p>
+      AI models send back unpredictable text. Before you trust any reply or user request, your backend must check its shape. <strong>Zod</strong> checks data shapes in TypeScript. <strong>Pydantic</strong> checks data shapes in Python. Learn one and you already know the other.
+    </p>
+  </div>
+
+  <!-- SPRINT 0.1 -->
+  <div id="ch01_s1" class="sprint-banner">
+    <div class="sprint-banner-top">
+      <span>Sprint 0.1</span>
+      <span>60–90 Min · 20-Min Theory Cap</span>
+    </div>
+    <h2>TypeScript &amp; Zod: Checking Data at Runtime</h2>
+    <p>Map JavaScript objects to strict TypeScript types and runtime Zod checks.</p>
+  </div>
+
+  <div class="callout primer">
+    <p class="callout-title">Gentle Primer · Compile Time vs. Runtime</p>
+    <p>
+      In JavaScript, an object can be missing a field and you only find out when your app crashes later. <strong>TypeScript</strong> adds labels (called <em>types</em>) that warn you while you type in your editor. That is <strong>compile time</strong> (before the code runs).
+    </p>
+    <p>
+      Here is the catch: TypeScript deletes all those labels before your code actually runs. When real JSON arrives from a browser or an AI API at <strong>runtime</strong> (while your server is running), TypeScript cannot protect you. <strong>Zod</strong> is a runtime guard that checks real incoming JSON and gives you clean error messages.
+    </p>
+  </div>
+
+  <p>
+    Think of a <strong>schema</strong> as a blueprint or checklist for an object. For our Docs &amp; Notes Q&amp;A Copilot, every chat request from a user should contain a non-empty <code>question</code>, an optional <code>maxResults</code> number, and a <code>mode</code> set to either <code>"fast"</code> or <code>"strict"</code>.
+  </p>
+
+  <div class="code-card sh">
+    <div class="code-head"><span>Terminal</span><span class="code-file">Install Zod &amp; tsx in docs-copilot/</span></div>
+    <pre>mkdir docs-copilot &amp;&amp; cd docs-copilot
+mkdir notes
+npm init -y
+npm install zod
+npm install -D typescript tsx @types/node</pre>
+  </div>
+
+  <div class="dual-code">
+    <div class="code-card ts">
+      <div class="code-head"><span>TypeScript · Worked Example</span><span class="code-file">schemas.ts</span></div>
+      <pre>import { z } from "zod";
+
+// 1. Define the runtime blueprint (schema)
+export const ChatRequestSchema = z.object({
+  question: z.string().trim().min(3, "Question must be 3+ characters"),
+  maxResults: z.number().int().min(1).max(10).default(3),
+  mode: z.enum(["fast", "strict"]).default("strict"),
+});
+
+// 2. Pull a TypeScript type straight out of the schema (zero duplication)
+export type ChatRequest = z.infer&lt;typeof ChatRequestSchema&gt;;
+
+// 3. Test with good and bad input using safeParse (never crashes)
+const good = ChatRequestSchema.safeParse({ question: "  What is RAG? " });
+if (good.success) {
+  console.log("VALID:", good.data);
+  // { question: "What is RAG?", maxResults: 3, mode: "strict" }
+}
+
+const bad = ChatRequestSchema.safeParse({ question: "hi", maxResults: 99 });
+if (!bad.success) {
+  console.log("REJECTED:", bad.error.issues.map((i) =&gt; i.message));
+}</pre>
+    </div>
+
+    <div class="code-card py">
+      <div class="code-head"><span>Python · Quick Peek (Covered Next)</span><span class="code-file">schemas_preview.py</span></div>
+      <pre># Look how similar Python's Pydantic is to Zod!
+from typing import Literal
+from pydantic import BaseModel, Field
+
+class ChatRequest(BaseModel):
+    question: str = Field(min_length=3)
+    max_results: int = Field(default=3, ge=1, le=10)
+    mode: Literal["fast", "strict"] = "strict"
+
+req = ChatRequest.model_validate({"question": "What is RAG?"})
+print("VALID:", req.model_dump())</pre>
+    </div>
+  </div>
+
+  <p>
+    Notice <code>safeParse</code> instead of <code>parse</code>. <code>parse</code> throws an exception and stops your function unless you wrap it in <code>try/catch</code>. <code>safeParse</code> returns a neat object with <code>success: true</code> or <code>success: false</code>.
+  </p>
+
+  <div class="sprint-task">
+    <div class="sprint-task-head">
+      <span class="sprint-task-title">Stop &amp; Code · Sprint 0.1 Exercise</span>
+      <span class="sprint-task-tag">Autocomplete OFF</span>
+    </div>
+    <ul class="checklist">
+      <li><span class="chk-box"></span><span>Run <code>npx tsx schemas.ts</code> and inspect both <code>VALID</code> and <code>REJECTED</code> output.</span></li>
+      <li><span class="chk-box"></span><span>Create <code>NoteMetaSchema</code> with: <code>id</code> (non-empty string), <code>title</code> (string), <code>tags</code> (array of strings, default empty array), and <code>updatedAt</code> (optional string).</span></li>
+      <li><span class="chk-box"></span><span>Add a test that passes <code>tags: "not-an-array"</code> and prints the exact Zod field path that failed.</span></li>
+      <li><span class="chk-box"></span><span>Export the inferred type <code>NoteMeta</code> using <code>z.infer</code>.</span></li>
+    </ul>
+  </div>
+
+  <div class="tutor-box">
+    <p class="tutor-box-label">Rule 03 · Socratic Tutor Prompt</p>
+    <p>"I am writing a Zod schema in TypeScript called NoteMetaSchema with a default empty array for tags. Do not write the schema for me. Ask me one short question at a time if my safeParse check rejects valid objects or lets bad types through. Error: [paste error]"</p>
+  </div>
+
+  <div class="hint-strip">
+    <div class="hint-label">Hint (flip page to read)</div>
+    <div class="hint-flipped">Use z.array(z.string()).default([]) for tags and z.string().optional() for updatedAt. Read issue.path.join(".") to print the failing field name.</div>
+  </div>
+
+  <!-- SPRINT 0.2 -->
+  <div id="ch01_s2" class="sprint-banner">
+    <div class="sprint-banner-top">
+      <span>Sprint 0.2</span>
+      <span>60–90 Min · 20-Min Theory Cap</span>
+    </div>
+    <h2>Python &amp; Pydantic: Translating Your JS Brain</h2>
+    <p>Build the exact same schemas in Python 3.9+ using type hints and Pydantic v2.</p>
+  </div>
+
+  <p>
+    Python replaces curly braces <code>{ }</code> with indentation (4 spaces) and colons <code>:</code>. Once you accept that one visual swap, most modern Python reads just like clean JavaScript.
+  </p>
+
+  <table class="book-table">
+    <thead>
+      <tr>
+        <th style="width: 34%;">JavaScript / TypeScript</th>
+        <th style="width: 34%;">Python 3.9+</th>
+        <th>Quick Gotcha</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>const name = "Ada";</code></td>
+        <td><code>name = "Ada"</code></td>
+        <td>No <code>const</code> or <code>let</code> keyword</td>
+      </tr>
+      <tr>
+        <td><code>true / false / null</code></td>
+        <td><code>True / False / None</code></td>
+        <td>Capitalized first letters</td>
+      </tr>
+      <tr>
+        <td><code>`Hello ${name}`</code></td>
+        <td><code>f"Hello {name}"</code></td>
+        <td>Put an <code>f</code> before the quote</td>
+      </tr>
+      <tr>
+        <td><code>arr.map(x =&gt; x * 2)</code></td>
+        <td><code>[x * 2 for x in arr]</code></td>
+        <td>Called a list comprehension</td>
+      </tr>
+      <tr>
+        <td><code>function f(x: number): string</code></td>
+        <td><code>def f(x: int) -&gt; str:</code></td>
+        <td>Python ignores hints at runtime too</td>
+      </tr>
+      <tr>
+        <td><code>obj.maxResults</code></td>
+        <td><code>obj.max_results</code></td>
+        <td>Python uses <code>snake_case</code> names</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout primer">
+    <p class="callout-title">Gentle Primer · Virtual Environments (Python's node_modules)</p>
+    <p>
+      In Node, every project gets its own <code>node_modules/</code> folder automatically. Python installs packages globally unless you create a <strong>virtual environment</strong> (a local folder named <code>.venv</code> that isolates this project's packages). Always activate <code>.venv</code> before running <code>pip install</code>.
+    </p>
+  </div>
+
+  <div class="code-card sh">
+    <div class="code-head"><span>Terminal</span><span class="code-file">Create .venv &amp; install Pydantic, FastAPI, Uvicorn, httpx</span></div>
+    <pre>python3 -m venv .venv
+source .venv/bin/activate
+pip install pydantic fastapi uvicorn httpx python-dotenv</pre>
+  </div>
+
+  <div class="dual-code">
+    <div class="code-card py">
+      <div class="code-head"><span>Python 3.9+ · Worked Example</span><span class="code-file">schemas.py</span></div>
+      <pre>from typing import List, Literal, Optional
+from pydantic import BaseModel, Field, ValidationError, field_validator
+
+
+class ChatRequest(BaseModel):
+    question: str = Field(min_length=3)
+    max_results: int = Field(default=3, ge=1, le=10)
+    mode: Literal["fast", "strict"] = "strict"
+
+    @field_validator("question")
+    @classmethod
+    def strip_question(cls, value: str) -&gt; str:
+        cleaned = value.strip()
+        if len(cleaned) &lt; 3:
+            raise ValueError("Question must be 3+ characters")
+        return cleaned
+
+
+if __name__ == "__main__":
+    req = ChatRequest.model_validate({"question": "  What is RAG? "})
+    print("VALID:", req.model_dump())
+
+    try:
+        ChatRequest.model_validate({"question": "  ", "max_results": 99})
+    except ValidationError as err:
+        print("REJECTED:", err.errors())</pre>
+    </div>
+
+    <div class="code-card ts">
+      <div class="code-head"><span>TypeScript · Side-by-Side Comparison</span><span class="code-file">Reading JSON vs dict</span></div>
+      <pre>// JS / TS converts between object &amp; JSON string:
+const text = JSON.stringify(obj);
+const back = JSON.parse(text);
+
+// Python uses json.dumps / json.loads, OR Pydantic shortcuts:
+//   req.model_dump()       -&gt; Python dict
+//   req.model_dump_json()  -&gt; JSON string
+//   ChatRequest.model_validate_json(raw_text) -&gt; checked object!</pre>
+    </div>
+  </div>
+
+  <p>
+    Look at <code>Field(default=3, ge=1, le=10)</code>. <code>ge</code> means "greater than or equal to" and <code>le</code> means "less than or equal to." And notice <code>if __name__ == "__main__":</code>. That Python block only runs when you execute the file directly, not when another file imports it.
+  </p>
+
+  <div class="sprint-task">
+    <div class="sprint-task-head">
+      <span class="sprint-task-title">Stop &amp; Code · Sprint 0.2 Exercise</span>
+      <span class="sprint-task-tag">Autocomplete OFF</span>
+    </div>
+    <ul class="checklist">
+      <li><span class="chk-box"></span><span>Activate <code>.venv</code> and run <code>python3 schemas.py</code>. Read the structured error list printed by <code>err.errors()</code>.</span></li>
+      <li><span class="chk-box"></span><span>Mirror Sprint 0.1 by writing <code>NoteMeta</code> in Python with <code>id</code>, <code>title</code>, <code>tags: List[str] = Field(default_factory=list)</code>, and <code>updated_at: Optional[str] = None</code>.</span></li>
+      <li><span class="chk-box"></span><span>Validate one JSON string using <code>NoteMeta.model_validate_json(...)</code> instead of a dict.</span></li>
+      <li><span class="chk-box"></span><span>Notice why we wrote <code>default_factory=list</code> instead of <code>default=[]</code> (ask your Socratic tutor why mutable defaults are dangerous in Python!).</span></li>
+    </ul>
+  </div>
+
+  <div class="tutor-box">
+    <p class="tutor-box-label">Rule 03 · Socratic Tutor Prompt</p>
+    <p>"I am translating a Zod schema to Pydantic v2 on Python 3.9. Do not write my NoteMeta class. Quiz me in 2 short questions about why Python uses Optional[str] = None and default_factory=list."</p>
+  </div>
+
+  <div class="hint-strip">
+    <div class="hint-label">Hint (flip page to read)</div>
+    <div class="hint-flipped">Import List and Optional from typing (not str | None on Python 3.9). Use json.dumps or model_validate_json('{"id":"1","title":"Test"}').</div>
+  </div>
+
+  <!-- SPRINT 0.3 -->
+  <div id="ch01_s3" class="sprint-banner">
+    <div class="sprint-banner-top">
+      <span>Sprint 0.3 · Copilot v0</span>
+      <span>90–120 Min · 20-Min Theory Cap</span>
+    </div>
+    <h2>Streaming FastAPI &amp; Node HTTP (SSE)</h2>
+    <p>Build your first streaming server endpoint in both Python (FastAPI) and TypeScript (Node).</p>
+  </div>
+
+  <div class="callout primer">
+    <p class="callout-title">Gentle Primer · Normal HTTP vs. Streaming (SSE)</p>
+    <p>
+      In a normal REST call, the browser asks a question and stares at a spinner until the server builds the <em>entire</em> reply. If an AI takes 8 seconds to write a paragraph, your app feels frozen.
+    </p>
+    <p>
+      With <strong>streaming</strong> using <strong>SSE (Server-Sent Events)</strong>, the server keeps the HTTP connection open and sends tiny text pieces as soon as each word arrives. Every SSE message starts with <code>data: </code> and ends with two blank newlines (<code>\n\n</code>). The response header must say <code>Content-Type: text/event-stream</code>.
+    </p>
+  </div>
+
+  <figure class="diagram">
+    <svg viewBox="0 0 680 156" role="img" aria-label="Comparison between normal HTTP request and Server-Sent Events streaming">
+      <rect x="8" y="8" width="664" height="140" rx="6" fill="#fffdf9" stroke="#d9d4c9" />
+      <!-- Left: Normal HTTP -->
+      <rect x="24" y="24" width="300" height="108" rx="4" fill="#f6f4ee" stroke="#d9d4c9" />
+      <text x="38" y="44" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#5d686b">NORMAL HTTP (WAIT FOR EVERYTHING)</text>
+      <text x="38" y="66" font-family="system-ui, sans-serif" font-size="10" fill="#1e2426">Browser ── POST /ask ─────────► Server</text>
+      <rect x="38" y="76" width="212" height="18" rx="3" fill="#e5e1d8" />
+      <text x="144" y="89" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#5d686b">Spinner... waiting 6 seconds...</text>
+      <text x="38" y="114" font-family="system-ui, sans-serif" font-size="10" fill="#1e2426">Browser ◄── entire answer ────── Server</text>
+
+      <!-- Right: SSE Streaming -->
+      <rect x="356" y="24" width="300" height="108" rx="4" fill="#ecf5f4" stroke="#9ec4c2" />
+      <text x="370" y="44" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#0f5f5e">SSE STREAM (WORDS AS THEY ARRIVE)</text>
+      <text x="370" y="66" font-family="system-ui, sans-serif" font-size="10" fill="#1e2426">Browser ── POST /ask ─────────► Server</text>
+      <text x="370" y="84" font-family="ui-monospace, monospace" font-size="9.5" fill="#0f5f5e">◄ data: {"delta":"RAG "} \n\n</text>
+      <text x="370" y="100" font-family="ui-monospace, monospace" font-size="9.5" fill="#0f5f5e">◄ data: {"delta":"means "} \n\n</text>
+      <text x="370" y="116" font-family="ui-monospace, monospace" font-size="9.5" fill="#0f5f5e">◄ data: [DONE] \n\n</text>
+    </svg>
+    <figcaption><strong>Figure 1.1.</strong> Normal HTTP buffers the whole answer. SSE pushes each chunk immediately over one open connection.</figcaption>
+  </figure>
+
+  <p>
+    Before connecting a real AI model in Phase 1, build a <strong>fake stream</strong> first. That isolates the streaming plumbing so you know your server works before debugging API keys.
+  </p>
+
+  <div class="dual-code">
+    <div class="code-card py">
+      <div class="code-head"><span>Python · FastAPI Streaming Server (Copilot v0)</span><span class="code-file">server.py</span></div>
+      <pre>import asyncio
+import json
+from typing import AsyncIterator
+from fastapi import FastAPI
+from fastapi.responses import StreamingResponse
+from schemas import ChatRequest
+
+app = FastAPI(title="Docs Copilot v0")
+
+
+async def fake_word_stream(question: str) -&gt; AsyncIterator[str]:
+    words = f"You asked: {question} — Copilot v0 stream works!".split()
+    for word in words:
+        payload = json.dumps({"delta": word + " "})
+        yield f"data: {payload}\n\n"
+        await asyncio.sleep(0.12)
+    yield "data: [DONE]\n\n"
+
+
+@app.post("/ask/stream")
+async def ask_stream(req: ChatRequest) -&gt; StreamingResponse:
+    return StreamingResponse(
+        fake_word_stream(req.question),
+        media_type="text/event-stream",
+    )</pre>
+    </div>
+
+    <div class="code-card ts">
+      <div class="code-head"><span>TypeScript · Node Built-in HTTP Mirror (Copilot v0)</span><span class="code-file">server.ts</span></div>
+      <pre>import http from "node:http";
+import { ChatRequestSchema } from "./schemas";
+
+const sleep = (ms: number) =&gt; new Promise((r) =&gt; setTimeout(r, ms));
+
+const server = http.createServer(async (req, res) =&gt; {
+  if (req.method !== "POST" || req.url !== "/ask/stream") {
+    res.writeHead(404).end("Not found");
+    return;
+  }
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) chunks.push(chunk as Buffer);
+  const raw = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  const parsed = ChatRequestSchema.safeParse(raw);
+  if (!parsed.success) {
+    res.writeHead(400, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ errors: parsed.error.issues }));
+    return;
+  }
+  res.writeHead(200, {
+    "Content-Type": "text/event-stream",
+    "Cache-Control": "no-cache",
+    "Connection": "keep-alive",
+  });
+  const words = `You asked: ${parsed.data.question} — TS stream OK!`.split(" ");
+  for (const w of words) {
+    res.write(`data: ${JSON.stringify({ delta: w + " " })}\n\n`);
+    await sleep(120);
+  }
+  res.end("data: [DONE]\n\n");
+});
+
+server.listen(3001, () =&gt; console.log("Copilot v0 on :3001"));</pre>
+    </div>
+  </div>
+
+  <div class="callout primer">
+    <p class="callout-title">Gentle Primer · Notice What FastAPI Did For Free</p>
+    <p>
+      In Node, you had to read request chunks manually, call <code>JSON.parse</code>, and call <code>safeParse</code>. In FastAPI, typing <code>req: ChatRequest</code> automatically parses the JSON body, validates it with Pydantic, and returns HTTP <strong>422 Unprocessable Entity</strong> if a field is invalid. That is why Python teams love FastAPI for AI backends.
+    </p>
+  </div>
+
+  <div class="callout warn">
+    <p class="callout-title">Watch Out · Missing <code>-N</code> in curl</p>
+    <p>
+      When you test SSE in the terminal with <code>curl</code>, curl waits and groups output unless you pass <code>-N</code> (no buffering). Always use <code>curl -N</code> when testing streams!
+    </p>
+  </div>
+
+  <div class="code-card sh">
+    <div class="code-head"><span>Terminal</span><span class="code-file">Start &amp; test either server</span></div>
+    <pre># Python (FastAPI) on port 8000:
+uvicorn server:app --reload --port 8000
+curl -N -X POST http://localhost:8000/ask/stream \
+  -H "Content-Type: application/json" \
+  -d '{"question":"What is streaming?"}'
+
+# TypeScript (Node) on port 3001:
+npx tsx server.ts
+curl -N -X POST http://localhost:3001/ask/stream \
+  -H "Content-Type: application/json" \
+  -d '{"question":"What is streaming?"}'</pre>
+  </div>
+
+  <div class="sprint-task">
+    <div class="sprint-task-head">
+      <span class="sprint-task-title">Stop &amp; Code · Sprint 0.3 Exercise</span>
+      <span class="sprint-task-tag">Autocomplete OFF</span>
+    </div>
+    <ul class="checklist">
+      <li><span class="chk-box"></span><span>Run both servers and watch words appear one by one in <code>curl -N</code>.</span></li>
+      <li><span class="chk-box"></span><span>Send a bad request (<code>{"question":"hi"}</code>). Compare FastAPI's HTTP 422 reply with your Node HTTP 400 reply.</span></li>
+      <li><span class="chk-box"></span><span>Add a <code>GET /health</code> endpoint to BOTH servers returning <code>{"status": "ok", "version": "v0"}</code>.</span></li>
+      <li><span class="chk-box"></span><span>In Node, wrap <code>JSON.parse</code> in <code>try/catch</code> so invalid JSON returns HTTP 400 instead of crashing the server.</span></li>
+    </ul>
+  </div>
+
+  <div class="tutor-box">
+    <p class="tutor-box-label">Rule 03 · Socratic Tutor Prompt</p>
+    <p>"My Node server crashes when I curl broken JSON to /ask/stream. Do not paste the fixed code. Ask me one question to help me trace which line throws before safeParse even runs."</p>
+  </div>
+
+  <div class="hint-strip">
+    <div class="hint-label">Hint (flip page to read)</div>
+    <div class="hint-flipped">JSON.parse throws synchronously on bad syntax. Wrap it in try/catch and return res.writeHead(400) before calling safeParse. Check req.url === "/health" && req.method === "GET".</div>
+  </div>
+
+  <div class="exit-box">
+    <p class="exit-box-title">Phase 0 Exit Check (Ready for Phase 1?)</p>
+    <ul class="checklist">
+      <li><span class="chk-box"></span><span>I can explain why TypeScript types disappear at runtime and why Zod/Pydantic still matter.</span></li>
+      <li><span class="chk-box"></span><span>I ran both a FastAPI stream and a Node HTTP stream and saw <code>data: ... \n\n</code> events live.</span></li>
+      <li><span class="chk-box"></span><span>My server rejects broken JSON cleanly without crashing.</span></li>
+    </ul>
+  </div>
+</section>

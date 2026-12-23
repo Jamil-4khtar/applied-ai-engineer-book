@@ -1,0 +1,502 @@
+<!-- CHAPTER 4: PHASE 3 — AGENTS & MCP -->
+<section id="ch04_phase3" class="chapter" data-running-left="Chapter 4 · Phase 3" data-running-right="Agents &amp; MCP">
+  <div class="chapter-header">
+    <p class="chapter-eyebrow">Chapter 4 · Phase 3</p>
+    <h1 class="chapter-title">Agents &amp; MCP: Workflows, Memory &amp; Custom Tool Servers</h1>
+    <p class="chapter-lead">
+      Give your Copilot controlled autonomy, remember user conversations inside SQLite, and expose your hybrid search as a reusable <strong>MCP server</strong> that works inside any modern AI editor. Welcome to <strong>Copilot v3</strong>.
+    </p>
+    <div class="chapter-meta">
+      <span class="badge badge-accent">3 Sprints · 5–7 Hours</span>
+      <span class="badge">Stdio JSON-RPC</span>
+      <span class="badge">Copilot v3</span>
+    </div>
+  </div>
+
+  <!-- SPRINT 3.1 -->
+  <div id="ch04_s1" class="sprint-banner">
+    <div class="sprint-banner-top">
+      <span>Sprint 3.1</span>
+      <span>60–90 Min · 20-Min Theory Cap</span>
+    </div>
+    <h2>Workflows vs. Agents &amp; Safety Guardrails</h2>
+    <p>Choose predictable code paths first. Only use an agent loop when steps truly depend on discoveries.</p>
+  </div>
+
+  <p>
+    A <strong>workflow</strong> runs steps in a fixed order written by you: <em>1) rewrite query → 2) run hybrid search → 3) draft answer with citations</em>. It is fast, cheap, and easy to debug.
+  </p>
+  <p>
+    An <strong>agent</strong> lets the LLM pick which tool to call next in a loop until the task is done. It is flexible, but slower and easier to break. Use a workflow whenever you already know the steps!
+  </p>
+
+  <figure class="diagram">
+    <svg viewBox="0 0 680 154" role="img" aria-label="Comparison between a fixed workflow pipeline and a bounded agent loop">
+      <rect x="8" y="8" width="664" height="138" rx="6" fill="#fffdf9" stroke="#d9d4c9" />
+      <!-- Top: Workflow -->
+      <text x="26" y="34" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#1f5476">FIXED WORKFLOW (PREDICTABLE, CHEAP, DEFAULT CHOICE)</text>
+      <rect x="26" y="46" width="132" height="32" rx="4" fill="#edf4f9" stroke="#1f5476" />
+      <text x="92" y="66" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#1e2426">1. Check Query</text>
+      <line x1="158" y1="62" x2="188" y2="62" stroke="#5d686b" stroke-width="1.4" />
+      <polygon points="188,62 181,58 181,66" fill="#5d686b" />
+      <rect x="190" y="46" width="142" height="32" rx="4" fill="#edf4f9" stroke="#1f5476" />
+      <text x="261" y="66" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#1e2426">2. Hybrid Search</text>
+      <line x1="332" y1="62" x2="362" y2="62" stroke="#5d686b" stroke-width="1.4" />
+      <polygon points="362,62 355,58 355,66" fill="#5d686b" />
+      <rect x="364" y="46" width="142" height="32" rx="4" fill="#edf4f9" stroke="#1f5476" />
+      <text x="435" y="66" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#1e2426">3. Cite &amp; Verify</text>
+      <line x1="506" y1="62" x2="536" y2="62" stroke="#5d686b" stroke-width="1.4" />
+      <polygon points="536,62 529,58 529,66" fill="#5d686b" />
+      <rect x="538" y="46" width="114" height="32" rx="4" fill="#0f5f5e" />
+      <text x="595" y="66" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#fff">Final Answer</text>
+
+      <!-- Bottom: Bounded Agent -->
+      <text x="26" y="102" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#8f4717">BOUNDED AGENT LOOP (WHEN STEPS ARE UNKNOWN)</text>
+      <rect x="26" y="110" width="140" height="26" rx="4" fill="#fcf3eb" stroke="#8f4717" />
+      <text x="96" y="127" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#1e2426">Think → Pick Tool</text>
+      <line x1="166" y1="123" x2="198" y2="123" stroke="#8f4717" stroke-width="1.4" />
+      <polygon points="198,123 191,119 191,127" fill="#8f4717" />
+      <rect x="200" y="110" width="150" height="26" rx="4" fill="#fcf3eb" stroke="#8f4717" />
+      <text x="275" y="127" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#1e2426">Run Guarded Tool</text>
+      <line x1="350" y1="123" x2="382" y2="123" stroke="#8f4717" stroke-width="1.4" />
+      <polygon points="382,123 375,119 375,127" fill="#8f4717" />
+      <rect x="384" y="110" width="156" height="26" rx="4" fill="#f6f4ee" stroke="#5d686b" />
+      <text x="462" y="127" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#1e2426">Check: maxSteps / repeat?</text>
+      <text x="556" y="127" font-family="system-ui, sans-serif" font-size="9.5" font-weight="700" fill="#0f5f5e">Stop or Reply</text>
+    </svg>
+    <figcaption><strong>Figure 4.1.</strong> Start with a fixed workflow. Add an agent loop only when the model truly needs to explore or retry.</figcaption>
+  </figure>
+
+  <div class="dual-code">
+    <div class="code-card ts">
+      <div class="code-head"><span>TypeScript · Guarded Agent Loop</span><span class="code-file">agentGuard.ts</span></div>
+      <pre>export type AgentState = {
+  steps: number;
+  seenCalls: Set&lt;string&gt;;
+  maxSteps: number;
+};
+
+export function checkGuardrail(
+  state: AgentState,
+  toolName: string,
+  argsJson: string,
+  allowlist: Set&lt;string&gt;
+): string | null {
+  if (state.steps &gt;= state.maxSteps) return "STOP: max steps reached.";
+  if (!allowlist.has(toolName)) return `BLOCKED: tool '${toolName}' not allowed.`;
+  const sig = `${toolName}:${argsJson}`;
+  if (state.seenCalls.has(sig)) return "STOP: repeated identical tool call.";
+  state.seenCalls.add(sig);
+  state.steps += 1;
+  return null;
+}</pre>
+    </div>
+
+    <div class="code-card py">
+      <div class="code-head"><span>Python 3.9+ · Guarded Agent Loop</span><span class="code-file">agent_guard.py</span></div>
+      <pre>from dataclasses import dataclass, field
+from typing import Optional, Set
+
+
+@dataclass
+class AgentState:
+    max_steps: int = 5
+    steps: int = 0
+    seen_calls: Set[str] = field(default_factory=set)
+
+
+def check_guardrail(
+    state: AgentState,
+    tool_name: str,
+    args_json: str,
+    allowlist: Set[str],
+) -&gt; Optional[str]:
+    if state.steps &gt;= state.max_steps:
+        return "STOP: max steps reached."
+    if tool_name not in allowlist:
+        return f"BLOCKED: tool '{tool_name}' not allowed."
+    sig = f"{tool_name}:{args_json}"
+    if sig in state.seen_calls:
+        return "STOP: repeated identical tool call."
+    state.seen_calls.add(sig)
+    state.steps += 1
+    return None</pre>
+    </div>
+  </div>
+
+  <div class="sprint-task">
+    <div class="sprint-task-head">
+      <span class="sprint-task-title">Stop &amp; Code · Sprint 3.1 Exercise</span>
+      <span class="sprint-task-tag">Autocomplete OFF</span>
+    </div>
+    <ul class="checklist">
+      <li><span class="chk-box"></span><span>Connect <code>hybridSearch</code> as a tool inside your Phase 1 loop so your agent can search before reading a full file.</span></li>
+      <li><span class="chk-box"></span><span>Add <code>checkGuardrail</code> / <code>check_guardrail</code> with <code>allowlist = {"search_notes", "read_note"}</code>.</span></li>
+      <li><span class="chk-box"></span><span>Test passing the exact same tool name and JSON twice in a row and verify the loop stops cleanly.</span></li>
+    </ul>
+  </div>
+
+  <div class="tutor-box">
+    <p class="tutor-box-label">Rule 03 · Socratic Tutor Prompt</p>
+    <p>"Should 'summarize my 3 newest notes with citations' be a fixed workflow or an open agent loop? Do not pick for me yet. Ask me 2 questions about cost and predictability."</p>
+  </div>
+
+  <div class="hint-strip">
+    <div class="hint-label">Hint (flip page to read)</div>
+    <div class="hint-flipped">Sort keys in JSON.stringify or json.dumps(..., sort_keys=True) before building sig so {"a":1,"b":2} matches {"b":2,"a":1}.</div>
+  </div>
+
+  <!-- SPRINT 3.2 -->
+  <div id="ch04_s2" class="sprint-banner">
+    <div class="sprint-banner-top">
+      <span>Sprint 3.2</span>
+      <span>60–90 Min · 20-Min Theory Cap</span>
+    </div>
+    <h2>Stateful Agent Memory in SQLite</h2>
+    <p>Store chat sessions and durable user preferences across server restarts using relational tables.</p>
+  </div>
+
+  <div class="callout primer">
+    <p class="callout-title">Gentle Primer · Foreign Keys &amp; Two Types of Memory</p>
+    <p>
+      Real apps separate two kinds of memory: <strong>short-term thread memory</strong> (every message in one chat session, trimmed to the last 10–12 messages so prompts stay cheap) and <strong>long-term facts</strong> (small preferences like "prefers Python examples" saved separately).
+    </p>
+    <p>
+      A <strong>foreign key</strong> (<code>session_id TEXT REFERENCES sessions(id)</code>) links every row in <code>messages</code> to a real row in <code>sessions</code> so orphan messages cannot pile up accidentally.
+    </p>
+  </div>
+
+  <div class="code-card sql">
+    <div class="code-head"><span>SQL · Memory Tables</span><span class="code-file">memory_schema.sql</span></div>
+    <pre>PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS sessions (
+  id TEXT PRIMARY KEY,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  role TEXT NOT NULL,
+  content TEXT NOT NULL,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS memories (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  fact_key TEXT UNIQUE NOT NULL,
+  fact_value TEXT NOT NULL,
+  updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);</pre>
+  </div>
+
+  <div class="dual-code">
+    <div class="code-card ts">
+      <div class="code-head"><span>TypeScript · Session &amp; Memory Store</span><span class="code-file">memory.ts</span></div>
+      <pre>import { DatabaseSync } from "node:sqlite";
+
+export class MemoryStore {
+  db: DatabaseSync;
+  constructor(dbPath = "copilot.db") {
+    this.db = new DatabaseSync(dbPath);
+    this.db.exec(`
+      PRAGMA foreign_keys = ON;
+      CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+      CREATE TABLE IF NOT EXISTS messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+        role TEXT NOT NULL, content TEXT NOT NULL,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS memories (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        fact_key TEXT UNIQUE NOT NULL, fact_value TEXT NOT NULL
+      );
+    `);
+  }
+  addMessage(sessionId: string, role: string, content: string) {
+    this.db.prepare("INSERT OR IGNORE INTO sessions (id) VALUES (?)").run(sessionId);
+    this.db.prepare("INSERT INTO messages (session_id, role, content) VALUES (?, ?, ?)").run(sessionId, role, content);
+  }
+  getRecentMessages(sessionId: string, limit = 10) {
+    const rows = this.db.prepare(
+      "SELECT role, content FROM messages WHERE session_id = ? ORDER BY id DESC LIMIT ?"
+    ).all(sessionId, limit) as { role: string; content: string }[];
+    return rows.reverse(); // oldest -&gt; newest for the LLM
+  }
+  saveFact(key: string, value: string) {
+    this.db.prepare(
+      "INSERT INTO memories (fact_key, fact_value) VALUES (?, ?) "
+      + "ON CONFLICT(fact_key) DO UPDATE SET fact_value = excluded.fact_value"
+    ).run(key, value);
+  }
+  listFacts() {
+    return this.db.prepare("SELECT fact_key, fact_value FROM memories").all() as { fact_key: string; fact_value: string }[];
+  }
+}</pre>
+    </div>
+
+    <div class="code-card py">
+      <div class="code-head"><span>Python 3.9+ · Session &amp; Memory Store</span><span class="code-file">memory.py</span></div>
+      <pre>import sqlite3
+from typing import Dict, List
+
+
+class MemoryStore:
+    def __init__(self, db_path: str = "copilot.db") -&gt; None:
+        self.conn = sqlite3.connect(db_path)
+        self.conn.row_factory = sqlite3.Row
+        self.conn.executescript("""
+            PRAGMA foreign_keys = ON;
+            CREATE TABLE IF NOT EXISTS sessions (
+                id TEXT PRIMARY KEY, created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+                role TEXT NOT NULL, content TEXT NOT NULL,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS memories (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                fact_key TEXT UNIQUE NOT NULL, fact_value TEXT NOT NULL
+            );
+        """)
+
+    def add_message(self, session_id: str, role: str, content: str) -&gt; None:
+        self.conn.execute("INSERT OR IGNORE INTO sessions (id) VALUES (?)", (session_id,))
+        self.conn.execute(
+            "INSERT INTO messages (session_id, role, content) VALUES (?, ?, ?)",
+            (session_id, role, content),
+        )
+        self.conn.commit()
+
+    def get_recent_messages(self, session_id: str, limit: int = 10) -&gt; List[Dict[str, str]]:
+        rows = self.conn.execute(
+            "SELECT role, content FROM messages WHERE session_id = ? ORDER BY id DESC LIMIT ?",
+            (session_id, limit),
+        ).fetchall()
+        return [{"role": r["role"], "content": r["content"]} for r in reversed(rows)]
+
+    def save_fact(self, key: str, value: str) -&gt; None:
+        self.conn.execute(
+            "INSERT INTO memories (fact_key, fact_value) VALUES (?, ?) "
+            "ON CONFLICT(fact_key) DO UPDATE SET fact_value = excluded.fact_value",
+            (key, value),
+        )
+        self.conn.commit()
+
+    def list_facts(self) -&gt; List[Dict[str, str]]:
+        rows = self.conn.execute("SELECT fact_key, fact_value FROM memories").fetchall()
+        return [{"key": r["fact_key"], "value": r["fact_value"]} for r in rows]</pre>
+    </div>
+  </div>
+
+  <div class="sprint-task">
+    <div class="sprint-task-head">
+      <span class="sprint-task-title">Stop &amp; Code · Sprint 3.2 Exercise</span>
+      <span class="sprint-task-tag">Autocomplete OFF</span>
+    </div>
+    <ul class="checklist">
+      <li><span class="chk-box"></span><span>Insert 15 messages into session <code>"demo"</code>. Call <code>getRecentMessages("demo", 4)</code> and confirm they come back oldest-to-newest.</span></li>
+      <li><span class="chk-box"></span><span>Save a preference <code>saveFact("tone", "short plain English")</code>, restart the script, and confirm the fact is still there.</span></li>
+      <li><span class="chk-box"></span><span>Add a method <code>clearSession(sessionId)</code> that deletes the session row and confirm its messages vanish automatically thanks to <code>ON DELETE CASCADE</code>.</span></li>
+    </ul>
+  </div>
+
+  <div class="tutor-box">
+    <p class="tutor-box-label">Rule 03 · Socratic Tutor Prompt</p>
+    <p>"Why did getRecentMessages query with ORDER BY id DESC LIMIT 10 and then reverse() the array instead of just running ORDER BY id ASC LIMIT 10? Quiz me first."</p>
+  </div>
+
+  <div class="hint-strip">
+    <div class="hint-label">Hint (flip page to read)</div>
+    <div class="hint-flipped">SQLite turns foreign keys OFF per connection by default — run PRAGMA foreign_keys = ON every time you open the database.</div>
+  </div>
+
+  <!-- SPRINT 3.3 -->
+  <div id="ch04_s3" class="sprint-banner">
+    <div class="sprint-banner-top">
+      <span>Sprint 3.3 · Copilot v3</span>
+      <span>90–120 Min · 20-Min Theory Cap</span>
+    </div>
+    <h2>Custom MCP Server Over Stdio (Raw JSON-RPC)</h2>
+    <p>Expose your Copilot search tool using the Model Context Protocol without any black-box SDK.</p>
+  </div>
+
+  <div class="callout primer">
+    <p class="callout-title">Gentle Primer · What Is MCP?</p>
+    <p>
+      <strong>MCP (Model Context Protocol)</strong> is like a USB-C port for AI tools. Instead of writing custom tool glue for every AI app, you write one small server speaking <strong>JSON-RPC 2.0</strong> (a tiny standard: each message is one JSON line with <code>jsonrpc</code>, <code>id</code>, <code>method</code>, and <code>params</code>).
+    </p>
+    <p>
+      Over <strong>stdio</strong> (standard input/output), an AI client spawns your script as a child process, sends JSON lines to <code>stdin</code>, and reads JSON line replies from <code>stdout</code>.
+    </p>
+  </div>
+
+  <div class="callout warn">
+    <p class="callout-title">Golden Rule of Stdio MCP Servers</p>
+    <p>
+      <strong>NEVER write debug logs with <code>console.log()</code> or <code>print()</code>!</strong> That writes straight to <code>stdout</code> and corrupts the JSON-RPC stream. Always log errors or debug text to <code>stderr</code> (<code>console.error()</code> in TS, <code>sys.stderr</code> in Python).
+    </p>
+  </div>
+
+  <div class="dual-code">
+    <div class="code-card ts">
+      <div class="code-head"><span>TypeScript · Raw Stdio MCP Server (Copilot v3)</span><span class="code-file">mcpServer.ts</span></div>
+      <pre>import readline from "node:readline";
+import { hybridSearch } from "./hybridRag";
+
+const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+const send = (msg: object) =&gt; process.stdout.write(JSON.stringify(msg) + "\n");
+
+rl.on("line", async (line) =&gt; {
+  if (!line.trim()) return;
+  let req: any;
+  try { req = JSON.parse(line); } catch {
+    console.error("Invalid JSON line ignored");
+    return;
+  }
+  const { id, method, params } = req;
+  if (method === "notifications/initialized") return; // notification: no reply!
+
+  if (method === "initialize") {
+    send({
+      jsonrpc: "2.0", id,
+      result: {
+        protocolVersion: "2024-11-05",
+        capabilities: { tools: {} },
+        serverInfo: { name: "docs-copilot-mcp", version: "0.1.0" },
+      },
+    });
+  } else if (method === "tools/list") {
+    send({
+      jsonrpc: "2.0", id,
+      result: {
+        tools: [{
+          name: "search_notes",
+          description: "Hybrid search over local Markdown notes with citations",
+          inputSchema: {
+            type: "object",
+            properties: { query: { type: "string" } },
+            required: ["query"],
+          },
+        }],
+      },
+    });
+  } else if (method === "tools/call" &amp;&amp; params?.name === "search_notes") {
+    const hits = await hybridSearch(String(params.arguments?.query ?? ""));
+    const text = hits.map((h) =&gt; `[${h.file}#${h.idx}] ${h.content}`).join("\n\n");
+    send({ jsonrpc: "2.0", id, result: { content: [{ type: "text", text }] } });
+  } else if (id !== undefined) {
+    send({ jsonrpc: "2.0", id, error: { code: -32601, message: "Method not found" } });
+  }
+});</pre>
+    </div>
+
+    <div class="code-card py">
+      <div class="code-head"><span>Python 3.9+ · Raw Stdio MCP Server (Copilot v3)</span><span class="code-file">mcp_server.py</span></div>
+      <pre>import json
+import sys
+from typing import Any, Dict
+from hybrid_rag import hybrid_search
+
+
+def send(msg: Dict[str, Any]) -&gt; None:
+    sys.stdout.write(json.dumps(msg) + "\n")
+    sys.stdout.flush()  # crucial so the client receives it immediately!
+
+
+def main() -&gt; None:
+    for line in sys.stdin:
+        if not line.strip():
+            continue
+        try:
+            req = json.loads(line)
+        except json.JSONDecodeError:
+            sys.stderr.write("Invalid JSON line ignored\n")
+            continue
+
+        req_id = req.get("id")
+        method = req.get("method")
+        params = req.get("params") or {}
+        if method == "notifications/initialized":
+            continue
+
+        if method == "initialize":
+            send({
+                "jsonrpc": "2.0", "id": req_id,
+                "result": {
+                    "protocolVersion": "2024-11-05",
+                    "capabilities": {"tools": {}},
+                    "serverInfo": {"name": "docs-copilot-mcp", "version": "0.1.0"},
+                },
+            })
+        elif method == "tools/list":
+            send({
+                "jsonrpc": "2.0", "id": req_id,
+                "result": {
+                    "tools": [{
+                        "name": "search_notes",
+                        "description": "Hybrid search over local Markdown notes",
+                        "inputSchema": {
+                            "type": "object",
+                            "properties": {"query": {"type": "string"}},
+                            "required": ["query"],
+                        },
+                    }]
+                },
+            })
+        elif method == "tools/call" and params.get("name") == "search_notes":
+            query = str((params.get("arguments") or {}).get("query", ""))
+            hits = hybrid_search(query)
+            text = "\n\n".join(f"[{h['file']}#{h['idx']}] {h['content']}" for h in hits)
+            send({"jsonrpc": "2.0", "id": req_id, "result": {"content": [{"type": "text", "text": text}]}})
+        elif req_id is not None:
+            send({"jsonrpc": "2.0", "id": req_id, "error": {"code": -32601, "message": "Method not found"}})
+
+
+if __name__ == "__main__":
+    main()</pre>
+    </div>
+  </div>
+
+  <div class="callout scale">
+    <p class="callout-title">In Production · When to Adopt the Official MCP SDK</p>
+    <p>
+      After writing this 50-line stdio server by hand, you know exactly how MCP works. When you later need remote HTTP/SSE transports, OAuth sign-in, or resource subscriptions, switch to the official <code>@modelcontextprotocol/sdk</code> (TS) or <code>mcp</code> / FastMCP (Python).
+    </p>
+  </div>
+
+  <div class="sprint-task">
+    <div class="sprint-task-head">
+      <span class="sprint-task-title">Stop &amp; Code · Sprint 3.3 Exercise</span>
+      <span class="sprint-task-tag">Autocomplete OFF</span>
+    </div>
+    <ul class="checklist">
+      <li><span class="chk-box"></span><span>Test your MCP server from the terminal by piping two JSON lines in: <code>initialize</code> and <code>tools/list</code>.</span></li>
+      <li><span class="chk-box"></span><span>Add a second tool <code>save_memory</code> that calls <code>MemoryStore.saveFact</code> / <code>save_fact</code> so any MCP client can save a user preference!</span></li>
+      <li><span class="chk-box"></span><span>Confirm unknown tool names return JSON-RPC error <code>-32602</code> or <code>isError: true</code> instead of crashing the loop.</span></li>
+    </ul>
+  </div>
+
+  <div class="tutor-box">
+    <p class="tutor-box-label">Rule 03 · Socratic Tutor Prompt</p>
+    <p>"Why does Python's MCP server call sys.stdout.flush() after every write? And what breaks if I add a print('got query') inside tools/call? Ask me to guess first."</p>
+  </div>
+
+  <div class="hint-strip">
+    <div class="hint-label">Hint (flip page to read)</div>
+    <div class="hint-flipped">Test in bash: printf '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n' | python3 mcp_server.py. Log debug lines to sys.stderr or console.error only.</div>
+  </div>
+
+  <div class="exit-box">
+    <p class="exit-box-title">Phase 3 Exit Check (Ready for Phase 4?)</p>
+    <ul class="checklist">
+      <li><span class="chk-box"></span><span>I know when to pick a simple workflow over an open agent loop.</span></li>
+      <li><span class="chk-box"></span><span>My Copilot v3 saves thread history and durable facts inside SQLite with foreign keys enabled.</span></li>
+      <li><span class="chk-box"></span><span>My stdio MCP server responds cleanly to <code>initialize</code>, <code>tools/list</code>, and <code>tools/call</code> with zero stdout debug noise.</span></li>
+    </ul>
+  </div>
+</section>

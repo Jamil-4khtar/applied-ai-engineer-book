@@ -1,0 +1,217 @@
+<!-- CHAPTER 0: THE 5 CORE OPERATING RULES -->
+<section id="ch00_rules" class="chapter" data-running-left="Chapter 0 · Operating Rules" data-running-right="Mindset &amp; Guardrails">
+  <div class="chapter-header">
+    <p class="chapter-eyebrow">Chapter 0</p>
+    <h1 class="chapter-title">The 5 Core Operating Rules</h1>
+    <p class="chapter-lead">
+      Most developers fail at AI engineering for one reason: they watch tutorials and copy code without building the muscle to debug it. These five rules stop that habit before Day 1.
+    </p>
+    <div class="chapter-meta">
+      <span class="badge badge-accent">18 Sprints Total</span>
+      <span class="badge">Est. 25–45 Hours</span>
+      <span class="badge badge-warn">Read Before Phase 0</span>
+    </div>
+  </div>
+
+  <p>
+    Think of these five rules as guardrails on a mountain road. They feel slow during the first sprint. By Phase 2, they are the reason you can read any AI codebase without guessing.
+  </p>
+
+  <figure class="diagram">
+    <svg viewBox="0 0 680 148" role="img" aria-label="The five core operating rules shown as a repeating sprint loop">
+      <rect x="8" y="8" width="664" height="132" rx="6" fill="#fffdf9" stroke="#d9d4c9" />
+      <text x="24" y="30" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#0f5f5e" letter-spacing="0.08em">HOW THE 5 RULES RUN INSIDE EVERY SINGLE SPRINT</text>
+
+      <rect x="22" y="48" width="114" height="72" rx="4" fill="#edf4f9" stroke="#1f5476" stroke-width="1.2" />
+      <text x="32" y="66" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#1f5476">RULE 01</text>
+      <text x="32" y="83" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#1e2426">1–3 hr Sprint</text>
+      <text x="32" y="100" font-family="system-ui, sans-serif" font-size="9.5" fill="#5d686b">One tiny goal,</text>
+      <text x="32" y="112" font-family="system-ui, sans-serif" font-size="9.5" fill="#5d686b">not a whole week</text>
+
+      <line x1="136" y1="84" x2="152" y2="84" stroke="#5d686b" stroke-width="1.4" />
+      <polygon points="152,84 146,80 146,88" fill="#5d686b" />
+
+      <rect x="154" y="48" width="114" height="72" rx="4" fill="#fcf3eb" stroke="#8f4717" stroke-width="1.2" />
+      <text x="164" y="66" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#8f4717">RULE 02</text>
+      <text x="164" y="83" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#1e2426">20-Min Cap</text>
+      <text x="164" y="100" font-family="system-ui, sans-serif" font-size="9.5" fill="#5d686b">Stop reading,</text>
+      <text x="164" y="112" font-family="system-ui, sans-serif" font-size="9.5" fill="#5d686b">start typing</text>
+
+      <line x1="268" y1="84" x2="284" y2="84" stroke="#5d686b" stroke-width="1.4" />
+      <polygon points="284,84 278,80 278,88" fill="#5d686b" />
+
+      <rect x="286" y="48" width="114" height="72" rx="4" fill="#fcf3eb" stroke="#8f4717" stroke-width="1.2" />
+      <text x="296" y="66" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#8f4717">RULE 03</text>
+      <text x="296" y="83" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#1e2426">No Vibe-Code</text>
+      <text x="296" y="100" font-family="system-ui, sans-serif" font-size="9.5" fill="#5d686b">Autocomplete off,</text>
+      <text x="296" y="112" font-family="system-ui, sans-serif" font-size="9.5" fill="#5d686b">AI quizzes only</text>
+
+      <line x1="400" y1="84" x2="416" y2="84" stroke="#5d686b" stroke-width="1.4" />
+      <polygon points="416,84 410,80 410,88" fill="#5d686b" />
+
+      <rect x="418" y="48" width="114" height="72" rx="4" fill="#ecf5f4" stroke="#0f5f5e" stroke-width="1.2" />
+      <text x="428" y="66" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#0f5f5e">RULE 04</text>
+      <text x="428" y="83" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#1e2426">JS Translation</text>
+      <text x="428" y="100" font-family="system-ui, sans-serif" font-size="9.5" fill="#5d686b">Map JS ideas to</text>
+      <text x="428" y="112" font-family="system-ui, sans-serif" font-size="9.5" fill="#5d686b">TS and Python</text>
+
+      <line x1="532" y1="84" x2="548" y2="84" stroke="#5d686b" stroke-width="1.4" />
+      <polygon points="548,84 542,80 542,88" fill="#5d686b" />
+
+      <rect x="550" y="48" width="108" height="72" rx="4" fill="#ecf5f4" stroke="#0f5f5e" stroke-width="1.2" />
+      <text x="560" y="66" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#0f5f5e">RULE 05</text>
+      <text x="560" y="83" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#1e2426">Raw Code</text>
+      <text x="560" y="100" font-family="system-ui, sans-serif" font-size="9.5" fill="#5d686b">Plain HTTP &amp; SQL</text>
+      <text x="560" y="112" font-family="system-ui, sans-serif" font-size="9.5" fill="#5d686b">before libraries</text>
+    </svg>
+    <figcaption><strong>Figure 0.2.</strong> Every sprint in Chapters 1–6 follows this exact five-step rhythm.</figcaption>
+  </figure>
+
+  <h2 class="sec-title"><span class="sec-num">0.1</span> Rule 01 · Sprint-Based Progress</h2>
+  <p>
+    <strong>The rule:</strong> Measure progress in 1–3 hour sprints, not calendar weeks.
+  </p>
+  <p>
+    Calendar plans break the moment you have a busy week at work or school. A "Week 3: RAG" schedule turns into guilt when you miss two days. A <strong>sprint</strong> (one focused 1–3 hour work block with a single finish line) never goes stale.
+  </p>
+  <ul>
+    <li>A sprint ends with a working check, like "printed 3 ranked search results in the terminal."</li>
+    <li>If you only have 90 minutes on a Saturday, finish one sprint and log it in Appendix A.</li>
+    <li>If you finish two sprints in one evening, great. If you take five days to start the next one, nothing broke.</li>
+  </ul>
+
+  <h2 class="sec-title"><span class="sec-num">0.2</span> Rule 02 · The 20-Minute Dopamine Rule</h2>
+  <p>
+    <strong>The rule:</strong> Write code after 20 minutes of theory maximum.
+  </p>
+  <p>
+    Reading feels safe and productive. Your brain thinks it understands an explanation until your fingers touch the keyboard and an error appears. Coding within 20 minutes gives you a quick win (a real line printing in your terminal) and shows you what you actually missed.
+  </p>
+  <div class="callout warn">
+    <p class="callout-title">Where Rule 02 Needs a Twist</p>
+    <p>
+      Hard topics like hybrid search math (Chapter 3) or eval design (Chapter 5) take longer than 20 minutes to learn whole. Do not cram them. Split them into small 20-minute slices: read the Primer, run the tiny script, pause, and read the next slice.
+    </p>
+  </div>
+
+  <h2 class="sec-title"><span class="sec-num">0.3</span> Rule 03 · No Vibe-Coding Protocol</h2>
+  <p>
+    <strong>The rule:</strong> Disable AI autocomplete. Use LLMs (large language models, the AI behind chat tools) strictly for Socratic tutoring.
+  </p>
+  <p>
+    <strong>Vibe-coding</strong> means accepting AI-generated code blocks until the app seems to work, without understanding how the lines fit together. It feels fast for two days. Then a bug hits in production, and you have no idea where to look.
+  </p>
+  <p>
+    <strong>Socratic tutoring</strong> means telling the AI to act like a coach who only asks guiding questions and refuses to write the final answer for you.
+  </p>
+
+  <table class="book-table">
+    <thead>
+      <tr>
+        <th style="width: 48%;">Do NOT ask an AI this</th>
+        <th>Ask it this instead (Socratic)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>"Write a tool-calling loop in Python for my notes app."</td>
+        <td>"I wrote this loop and it runs forever. Do not fix it. Ask me one question about what happens to <code>messages</code> each turn."</td>
+      </tr>
+      <tr>
+        <td>"Fix this TypeScript Zod error: [paste]"</td>
+        <td>"Explain what this Zod error says in plain English. Do not give me the fixed line."</td>
+      </tr>
+      <tr>
+        <td>"Build me SQLite hybrid search."</td>
+        <td>"Quiz me on why keyword search misses synonyms. One question at a time."</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout rule">
+    <p class="callout-title">Honest Reality Check</p>
+    <p>
+      A printed book cannot stop you from turning autocomplete back on. Do one small physical ritual before every sprint: open your editor settings, pause inline AI suggestions, and put a sticky note on your screen corner that says <strong>Hints at bottom, answers in back</strong>.
+    </p>
+  </div>
+
+  <h2 class="sec-title"><span class="sec-num">0.4</span> Rule 04 · Mental Model Translation</h2>
+  <p>
+    <strong>The rule:</strong> Map JavaScript mental models directly to Python and TypeScript.
+  </p>
+  <p>
+    You are not starting from zero. A Python dictionary is a JavaScript object. A Python list comprehension is <code>.map()</code> and <code>.filter()</code>. A FastAPI route decorator is an Express route handler. Linking a new concept to an old one cuts learning time in half.
+  </p>
+
+  <table class="book-table">
+    <thead>
+      <tr>
+        <th>JavaScript / MERN Idea</th>
+        <th>TypeScript + Zod</th>
+        <th>Python + Pydantic</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Plain object <code>{ a: 1 }</code></td>
+        <td>Typed object / <code>interface</code></td>
+        <td><code>dict</code> (<code>{"a": 1}</code>) or <code>BaseModel</code></td>
+      </tr>
+      <tr>
+        <td>Runtime check with <code>if</code></td>
+        <td><code>z.object({...}).parse(x)</code></td>
+        <td><code>Model.model_validate(x)</code></td>
+      </tr>
+      <tr>
+        <td><code>async / await</code> + <code>fetch</code></td>
+        <td>Same, with typed return</td>
+        <td><code>async def</code> + <code>httpx</code></td>
+      </tr>
+      <tr>
+        <td>Express route <code>app.post()</code></td>
+        <td>Express / Hono / Fastify route</td>
+        <td><code>@app.post("/path")</code> in FastAPI</td>
+      </tr>
+      <tr>
+        <td><code>JSON.stringify / parse</code></td>
+        <td><code>JSON.stringify / parse</code></td>
+        <td><code>json.dumps / json.loads</code></td>
+      </tr>
+      <tr>
+        <td><code>.env</code> via <code>dotenv</code></td>
+        <td><code>process.env.KEY</code> (Node 22 has <code>--env-file=.env</code>)</td>
+        <td><code>os.environ["KEY"]</code> (with <code>python-dotenv</code> or shell export)</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 class="sec-title"><span class="sec-num">0.5</span> Rule 05 · Raw Code First</h2>
+  <p>
+    <strong>The rule:</strong> Build raw APIs, raw search, and raw loops before using frameworks.
+  </p>
+  <p>
+    Big AI frameworks (like LangChain or CrewAI) wrap simple <code>for</code> loops and HTTP calls inside ten layers of classes. If you learn the framework first, a single crash looks like magic. When you write a 30-line raw loop first, you realize there is no magic at all.
+  </p>
+  <div class="callout scale">
+    <p class="callout-title">Where Raw Code Ends (Important Trade-Off)</p>
+    <p>
+      Raw code teaches you how things work. It does not mean you must write everything from scratch forever at a job. After you build raw RAG, raw tool loops, and raw evals in this book, you can adopt libraries like the Vercel AI SDK, LangGraph, or PydanticAI with clear eyes because you know what they do under the hood.
+    </p>
+  </div>
+
+  <h2 class="sec-title"><span class="sec-num">0.6</span> Your 3-Step Sprint Ritual</h2>
+  <ol>
+    <li><strong>Prepare (2 min):</strong> Pause autocomplete. Open your notes folder and the Sprint Log in Appendix A. Write down the start time.</li>
+    <li><strong>Learn &amp; Code (1–3 hrs):</strong> Set a 20-minute timer for the text. When it rings, close the book and code until the sprint checklist is done. Use upside-down hints before looking at the Answer Key.</li>
+    <li><strong>Close Out (5 min):</strong> Commit or back up your working code. Write one sentence in your Sprint Log: "What surprised me today?"</li>
+  </ol>
+
+  <div class="exit-box">
+    <p class="exit-box-title">Chapter 0 Exit Check</p>
+    <ul class="checklist">
+      <li><span class="chk-box"></span><span>I have created my <code>docs-copilot/</code> folder with 5–10 short Markdown files inside <code>notes/</code>.</span></li>
+      <li><span class="chk-box"></span><span>I know where to pause AI autocomplete inside my code editor.</span></li>
+      <li><span class="chk-box"></span><span>I can explain in one sentence why "raw code first" comes before AI frameworks.</span></li>
+    </ul>
+  </div>
+</section>

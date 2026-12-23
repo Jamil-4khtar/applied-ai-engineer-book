@@ -1,0 +1,555 @@
+<!-- CHAPTER 3: PHASE 2 — PRODUCTION RAG -->
+<section id="ch03_phase2" class="chapter" data-running-left="Chapter 3 · Phase 2" data-running-right="Production RAG">
+  <div class="chapter-header">
+    <p class="chapter-eyebrow">Chapter 3 · Phase 2</p>
+    <h1 class="chapter-title">Production RAG: Embeddings, Vector Search &amp; Hybrid Citations</h1>
+    <p class="chapter-lead">
+      In Phase 1, your Copilot had to read whole files with a tool call. That breaks as soon as you have hundreds of notes. In this chapter you build <strong>hybrid RAG</strong> inside one local SQLite file and ship <strong>Copilot v2</strong> with real citations.
+    </p>
+    <div class="chapter-meta">
+      <span class="badge badge-accent">3 Sprints · 5–7 Hours</span>
+      <span class="badge">SQLite + FTS5</span>
+      <span class="badge">Copilot v2</span>
+    </div>
+  </div>
+
+  <p>
+    <strong>RAG (Retrieval-Augmented Generation)</strong> means three plain steps: search your own documents first, paste only the best matching snippets into the prompt, and tell the model to answer using those snippets with source links.
+  </p>
+
+  <figure class="diagram">
+    <svg viewBox="0 0 680 175" role="img" aria-label="Hybrid RAG pipeline combining keyword FTS5 search and vector cosine search with Reciprocal Rank Fusion">
+      <rect x="8" y="8" width="664" height="159" rx="6" fill="#fffdf9" stroke="#d9d4c9" />
+      <text x="24" y="29" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#0f5f5e" letter-spacing="0.08em">HYBRID RAG SEARCH PIPELINE (SQLITE LOCAL FILE)</text>
+
+      <!-- Query -->
+      <rect x="24" y="68" width="106" height="44" rx="4" fill="#edf4f9" stroke="#1f5476" stroke-width="1.3" />
+      <text x="77" y="87" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#1f5476">User Question</text>
+      <text x="77" y="102" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#3f4a4d">"How do I index?"</text>
+
+      <!-- Split arrows -->
+      <path d="M130 82 L162 60" stroke="#5d686b" stroke-width="1.4" fill="none" />
+      <polygon points="164,59 156,59 160,65" fill="#5d686b" />
+      <path d="M130 98 L162 120" stroke="#5d686b" stroke-width="1.4" fill="none" />
+      <polygon points="164,121 160,115 156,121" fill="#5d686b" />
+
+      <!-- Top branch: FTS5 -->
+      <rect x="166" y="42" width="142" height="40" rx="4" fill="#f6f4ee" stroke="#5c5470" stroke-width="1.2" />
+      <text x="237" y="59" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#1e2426">FTS5 Keyword Search</text>
+      <text x="237" y="73" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#5d686b">Exact words &amp; error codes</text>
+
+      <!-- Bottom branch: Vector -->
+      <rect x="166" y="102" width="142" height="40" rx="4" fill="#ecf5f4" stroke="#0f5f5e" stroke-width="1.2" />
+      <text x="237" y="119" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#0f5f5e">Vector Search</text>
+      <text x="237" y="133" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#5d686b">Meaning &amp; synonyms</text>
+
+      <!-- Merge arrows -->
+      <path d="M308 62 L342 82" stroke="#5d686b" stroke-width="1.4" fill="none" />
+      <polygon points="344,83 340,77 336,83" fill="#5d686b" />
+      <path d="M308 122 L342 100" stroke="#5d686b" stroke-width="1.4" fill="none" />
+      <polygon points="344,99 336,99 340,105" fill="#5d686b" />
+
+      <!-- RRF -->
+      <rect x="346" y="66" width="132" height="48" rx="4" fill="#fcf3eb" stroke="#8f4717" stroke-width="1.3" />
+      <text x="412" y="86" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#8f4717">RRF Merge</text>
+      <text x="412" y="101" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9" fill="#3f4a4d">sum 1 / (60 + rank)</text>
+
+      <line x1="478" y1="90" x2="504" y2="90" stroke="#5d686b" stroke-width="1.4" />
+      <polygon points="504,90 497,86 497,94" fill="#5d686b" />
+
+      <!-- LLM + Citations -->
+      <rect x="506" y="64" width="150" height="52" rx="4" fill="#0f5f5e" />
+      <text x="581" y="84" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#ffffff">Top 4 Chunks → LLM</text>
+      <text x="581" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#e6f2f1">Answer + [file.md#1]</text>
+    </svg>
+    <figcaption><strong>Figure 3.1.</strong> Keyword search catches exact names (like <code>ERR_422</code>). Vector search catches paraphrased meaning. RRF blends both lists fairly.</figcaption>
+  </figure>
+
+  <!-- SPRINT 2.1 -->
+  <div id="ch03_s1" class="sprint-banner">
+    <div class="sprint-banner-top">
+      <span>Sprint 2.1</span>
+      <span>90–120 Min · 20-Min Theory Cap</span>
+    </div>
+    <h2>SQLite Primer, Chunking &amp; Embeddings</h2>
+    <p>Create your local database file, slice Markdown notes into chunks, and fetch embeddings.</p>
+  </div>
+
+  <div class="callout primer">
+    <p class="callout-title">Gentle Primer · SQLite Tables &amp; Parameterized Queries</p>
+    <p>
+      If you come from MongoDB, picture a SQL <strong>table</strong> like a collection, a <strong>row</strong> like a document, and <strong>columns</strong> like required fields on every document. <strong>SQLite</strong> saves all your tables in one plain file (<code>copilot.db</code>). No server or password is required.
+    </p>
+    <p>
+      Always pass user values using <code>?</code> placeholders (called <strong>parameterized queries</strong>), never string concatenation like <code>f"SELECT ... '{user_text}'"</code>. Placeholders stop <strong>SQL injection</strong> (when sneaky text tricks your database into deleting or exposing data).
+    </p>
+  </div>
+
+  <div class="code-card sql">
+    <div class="code-head"><span>SQL · Database Schema</span><span class="code-file">schema.sql (runs inside SQLite)</span></div>
+    <pre>CREATE TABLE IF NOT EXISTS chunks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  source_file TEXT NOT NULL,
+  chunk_index INTEGER NOT NULL,
+  content TEXT NOT NULL,
+  embedding_json TEXT NOT NULL,
+  UNIQUE(source_file, chunk_index)
+);
+
+-- FTS5 is SQLite's built-in fast keyword search engine (BM25 ranking).
+CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(
+  content,
+  source_file,
+  chunk_id UNINDEXED
+);</pre>
+  </div>
+
+  <p>
+    <strong>Why chunk your notes?</strong> If you embed a 2,000-word file as one blob, specific facts get blurred out. Slicing notes into small overlapping <strong>chunks</strong> (about 500 characters with 80 characters of overlap so no sentence is cut in half blindly) makes search sharp.
+  </p>
+  <p>
+    An <strong>embedding</strong> turns a chunk of text into a list of decimal numbers (for example, 1,536 numbers). Texts with similar meaning produce number-lists that point in a similar direction.
+  </p>
+
+  <div class="dual-code">
+    <div class="code-card ts">
+      <div class="code-head"><span>TypeScript · Chunker + Embeddings + SQLite</span><span class="code-file">ingest.ts (Node 22+)</span></div>
+      <pre>import fs from "node:fs";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite"; // built into Node 22.5+
+
+export function chunkText(text: string, size = 500, overlap = 80): string[] {
+  const clean = text.trim();
+  if (!clean) return [];
+  const out: string[] = [];
+  for (let start = 0; start &lt; clean.length; start += size - overlap) {
+    out.push(clean.slice(start, start + size));
+    if (start + size &gt;= clean.length) break;
+  }
+  return out;
+}
+
+export async function embedText(text: string): Promise&lt;number[]&gt; {
+  const base = process.env.AI_BASE_URL ?? "http://localhost:11434/v1";
+  const key = process.env.AI_API_KEY ?? "";
+  const model = process.env.AI_EMBED_MODEL ?? "text-embedding-3-small";
+  const res = await fetch(`${base}/embeddings`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ model, input: text }),
+  });
+  if (!res.ok) throw new Error(`Embed HTTP ${res.status}: ${await res.text()}`);
+  const data = await res.json();
+  return data.data[0].embedding as number[];
+}
+
+export async function ingestNotes(dbPath = "copilot.db", dir = "notes") {
+  const db = new DatabaseSync(dbPath);
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS chunks (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      source_file TEXT NOT NULL, chunk_index INTEGER NOT NULL,
+      content TEXT NOT NULL, embedding_json TEXT NOT NULL,
+      UNIQUE(source_file, chunk_index)
+    );
+    CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts
+      USING fts5(content, source_file, chunk_id UNINDEXED);
+  `);
+  db.exec("DELETE FROM chunks; DELETE FROM chunks_fts;");
+  const insChunk = db.prepare(
+    "INSERT INTO chunks (source_file, chunk_index, content, embedding_json) VALUES (?, ?, ?, ?)"
+  );
+  const insFts = db.prepare(
+    "INSERT INTO chunks_fts (content, source_file, chunk_id) VALUES (?, ?, ?)"
+  );
+  for (const file of fs.readdirSync(dir).filter((f) =&gt; f.endsWith(".md"))) {
+    const text = fs.readFileSync(path.join(dir, file), "utf8");
+    const pieces = chunkText(text);
+    for (let i = 0; i &lt; pieces.length; i++) {
+      const vec = await embedText(pieces[i]);
+      const info = insChunk.run(file, i, pieces[i], JSON.stringify(vec));
+      insFts.run(pieces[i], file, Number(info.lastInsertRowid));
+    }
+  }
+  console.log("Ingest complete.");
+}</pre>
+    </div>
+
+    <div class="code-card py">
+      <div class="code-head"><span>Python 3.9+ · Chunker + Embeddings + SQLite</span><span class="code-file">ingest.py</span></div>
+      <pre>import json
+import os
+import sqlite3
+import urllib.request
+from pathlib import Path
+from typing import List
+
+
+def chunk_text(text: str, size: int = 500, overlap: int = 80) -&gt; List[str]:
+    clean = text.strip()
+    if not clean:
+        return []
+    out: List[str] = []
+    step = max(1, size - overlap)
+    for start in range(0, len(clean), step):
+        out.append(clean[start : start + size])
+        if start + size &gt;= len(clean):
+            break
+    return out
+
+
+def embed_text(text: str) -&gt; List[float]:
+    base = os.getenv("AI_BASE_URL", "http://localhost:11434/v1")
+    key = os.getenv("AI_API_KEY", "")
+    model = os.getenv("AI_EMBED_MODEL", "text-embedding-3-small")
+    data = json.dumps({"model": model, "input": text}).encode("utf-8")
+    req = urllib.request.Request(
+        f"{base}/embeddings",
+        data=data,
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=45) as resp:
+        return json.loads(resp.read().decode("utf-8"))["data"][0]["embedding"]
+
+
+def ingest_notes(db_path: str = "copilot.db", notes_dir: str = "notes") -&gt; None:
+    conn = sqlite3.connect(db_path)
+    conn.executescript("""
+        CREATE TABLE IF NOT EXISTS chunks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            source_file TEXT NOT NULL, chunk_index INTEGER NOT NULL,
+            content TEXT NOT NULL, embedding_json TEXT NOT NULL,
+            UNIQUE(source_file, chunk_index)
+        );
+        CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts
+            USING fts5(content, source_file, chunk_id UNINDEXED);
+        DELETE FROM chunks;
+        DELETE FROM chunks_fts;
+    """)
+    for path in sorted(Path(notes_dir).glob("*.md")):
+        pieces = chunk_text(path.read_text(encoding="utf-8"))
+        for idx, piece in enumerate(pieces):
+            vec = embed_text(piece)
+            cur = conn.execute(
+                "INSERT INTO chunks (source_file, chunk_index, content, embedding_json) "
+                "VALUES (?, ?, ?, ?)",
+                (path.name, idx, piece, json.dumps(vec)),
+            )
+            conn.execute(
+                "INSERT INTO chunks_fts (content, source_file, chunk_id) VALUES (?, ?, ?)",
+                (piece, path.name, cur.lastrowid),
+            )
+    conn.commit()
+    conn.close()
+    print("Ingest complete.")</pre>
+    </div>
+  </div>
+
+  <div class="callout scale">
+    <p class="callout-title">Note on Node's <code>node:sqlite</code></p>
+    <p>
+      Node 22.5+ ships <code>node:sqlite</code> with an experimental warning, so it needs zero <code>npm install</code> here. For a real production Node app, teams usually use <code>better-sqlite3</code> (or move to PostgreSQL when traffic grows).
+    </p>
+  </div>
+
+  <div class="sprint-task">
+    <div class="sprint-task-head">
+      <span class="sprint-task-title">Stop &amp; Code · Sprint 2.1 Exercise</span>
+      <span class="sprint-task-tag">Autocomplete OFF</span>
+    </div>
+    <ul class="checklist">
+      <li><span class="chk-box"></span><span>Run <code>ingestNotes</code> / <code>ingest_notes</code> on your <code>notes/</code> folder to generate <code>copilot.db</code>.</span></li>
+      <li><span class="chk-box"></span><span>Verify how many rows were saved using Python or SQLite: print <code>COUNT(*)</code> from <code>chunks</code> and the length of the first embedding list (e.g., 1536 or 768).</span></li>
+      <li><span class="chk-box"></span><span>Upgrade <code>chunkText</code> so every chunk starts with a tiny header line like <code>[File: sql.md]\n</code> so the embedding knows what file it belongs to.</span></li>
+    </ul>
+  </div>
+
+  <div class="tutor-box">
+    <p class="tutor-box-label">Rule 03 · Socratic Tutor Prompt</p>
+    <p>"Why did we use overlap=80 when chunking Markdown notes instead of overlap=0? Quiz me with a real example sentence instead of giving me the textbook answer."</p>
+  </div>
+
+  <div class="hint-strip">
+    <div class="hint-label">Hint (flip page to read)</div>
+    <div class="hint-flipped">To inspect SQLite: SELECT COUNT(*) FROM chunks; and check len(json.loads(embedding_json)) on row 1. Keep overlap smaller than size to avoid an infinite loop.</div>
+  </div>
+
+  <!-- SPRINT 2.2 -->
+  <div id="ch03_s2" class="sprint-banner">
+    <div class="sprint-banner-top">
+      <span>Sprint 2.2</span>
+      <span>60–90 Min · 20-Min Theory Cap</span>
+    </div>
+    <h2>Raw Vector Search (Cosine Similarity)</h2>
+    <p>Write the vector similarity formula yourself in 8 lines before ever touching a vector database.</p>
+  </div>
+
+  <div class="callout primer">
+    <p class="callout-title">Gentle Primer · Cosine Similarity (Measuring Direction)</p>
+    <p>
+      Picture each embedding list as an arrow pointing out from the center of a map. Two sentences about "SQL indexing" point almost the same way. A sentence about "banana bread" points somewhere else.
+    </p>
+    <p>
+      <strong>Cosine similarity</strong> measures the angle between two arrows. A score near <code>1.0</code> means very similar meaning. Near <code>0.0</code> means unrelated. The math is just three simple steps: multiply matching pairs and add them up (<em>dot product</em>), divide by each arrow's length (<em>magnitude</em>).
+    </p>
+  </div>
+
+  <div class="dual-code">
+    <div class="code-card ts">
+      <div class="code-head"><span>TypeScript · Raw Cosine Similarity</span><span class="code-file">search.ts (part 1)</span></div>
+      <pre>export function cosineSimilarity(a: number[], b: number[]): number {
+  if (a.length !== b.length || a.length === 0) return 0;
+  let dot = 0;
+  let magA = 0;
+  let magB = 0;
+  for (let i = 0; i &lt; a.length; i++) {
+    dot += a[i] * b[i];
+    magA += a[i] * a[i];
+    magB += b[i] * b[i];
+  }
+  const denom = Math.sqrt(magA) * Math.sqrt(magB);
+  return denom === 0 ? 0 : dot / denom;
+}</pre>
+    </div>
+
+    <div class="code-card py">
+      <div class="code-head"><span>Python 3.9+ · Raw Cosine Similarity</span><span class="code-file">search.py (part 1)</span></div>
+      <pre>import math
+from typing import List
+
+
+def cosine_similarity(a: List[float], b: List[float]) -&gt; float:
+    if len(a) != len(b) or not a:
+        return 0.0
+    dot = sum(x * y for x, y in zip(a, b))
+    mag_a = math.sqrt(sum(x * x for x in a))
+    mag_b = math.sqrt(sum(y * y for y in b))
+    if mag_a == 0 or mag_b == 0:
+        return 0.0
+    return dot / (mag_a * mag_b)</pre>
+    </div>
+  </div>
+
+  <div class="sprint-task">
+    <div class="sprint-task-head">
+      <span class="sprint-task-title">Stop &amp; Code · Sprint 2.2 Exercise</span>
+      <span class="sprint-task-tag">Autocomplete OFF</span>
+    </div>
+    <ul class="checklist">
+      <li><span class="chk-box"></span><span>Test <code>cosineSimilarity([1, 0], [1, 0])</code> (expect <code>1.0</code>), <code>[1, 0]</code> vs <code>[0, 1]</code> (expect <code>0.0</code>), and <code>[1, 0]</code> vs <code>[-1, 0]</code> (expect <code>-1.0</code>).</span></li>
+      <li><span class="chk-box"></span><span>Write <code>vectorSearch(query, topK = 5)</code>: embed the query, load all rows from <code>chunks</code>, score each row, sort descending, and return the top <code>K</code>.</span></li>
+      <li><span class="chk-box"></span><span>Ask a question using <em>synonyms</em> (words not literally inside your note) and check if vector search still finds the right chunk.</span></li>
+    </ul>
+  </div>
+
+  <div class="tutor-box">
+    <p class="tutor-box-label">Rule 03 · Socratic Tutor Prompt</p>
+    <p>"Why does scanning every row in SQLite work for 500 note chunks, and when does it start feeling slow? Ask me one question to estimate the cost at 1,000,000 chunks."</p>
+  </div>
+
+  <div class="hint-strip">
+    <div class="hint-label">Hint (flip page to read)</div>
+    <div class="hint-flipped">Sort with .sort((x, y) => y.score - x.score).slice(0, topK) in TS, or sorted(rows, key=lambda r: r["score"], reverse=True)[:top_k] in Python.</div>
+  </div>
+
+  <!-- SPRINT 2.3 -->
+  <div id="ch03_s3" class="sprint-banner">
+    <div class="sprint-banner-top">
+      <span>Sprint 2.3 · Copilot v2</span>
+      <span>90–120 Min · 20-Min Theory Cap</span>
+    </div>
+    <h2>Hybrid Search (FTS5 + Vectors) &amp; Citations</h2>
+    <p>Combine exact keyword matches and meaning matches with Reciprocal Rank Fusion, then cite every claim.</p>
+  </div>
+
+  <p>
+    Vector search sometimes misses exact error codes (<code>HTTP 422</code>) or rare variable names (<code>model_validate_json</code>). Keyword search (<strong>SQLite FTS5</strong>, which scores using <strong>BM25</strong>, a classic word-frequency ranking formula) nails exact text but misses synonyms.
+  </p>
+  <p>
+    You cannot just add their raw scores together because their scales do not match! <strong>Reciprocal Rank Fusion (RRF)</strong> solves that elegantly: ignore the raw score and only use each chunk's <em>rank position</em> (1st, 2nd, 3rd...). Add <code>1 / (60 + rank)</code> from both lists. Chunks that rank well in <em>either</em> list rise; chunks near the top of <em>both</em> lists win.
+  </p>
+
+  <div class="dual-code">
+    <div class="code-card ts">
+      <div class="code-head"><span>TypeScript · Hybrid Search + RRF (Copilot v2)</span><span class="code-file">hybridRag.ts</span></div>
+      <pre>import { DatabaseSync } from "node:sqlite";
+import { embedText } from "./ingest";
+import { cosineSimilarity } from "./search";
+import { rawChat } from "./llmClient";
+
+type Hit = { id: number; file: string; idx: number; content: string; score: number };
+
+function safeFtsQuery(q: string): string {
+  const words = q.replace(/[^a-zA-Z0-9_ ]/g, " ").trim().split(/\s+/).filter(Boolean);
+  return words.map((w) =&gt; `"${w}"`).join(" OR ");
+}
+
+export async function hybridSearch(query: string, dbPath = "copilot.db", topK = 4): Promise&lt;Hit[]&gt; {
+  const db = new DatabaseSync(dbPath);
+  const all = db.prepare("SELECT id, source_file, chunk_index, content, embedding_json FROM chunks").all() as any[];
+  const qVec = await embedText(query);
+
+  const vecRanked = all
+    .map((r) =&gt; ({ id: r.id, score: cosineSimilarity(qVec, JSON.parse(r.embedding_json)) }))
+    .sort((a, b) =&gt; b.score - a.score)
+    .slice(0, 15);
+
+  const ftsQ = safeFtsQuery(query);
+  const ftsRanked = ftsQ
+    ? (db.prepare("SELECT chunk_id AS id FROM chunks_fts WHERE chunks_fts MATCH ? ORDER BY bm25(chunks_fts) LIMIT 15").all(ftsQ) as any[])
+    : [];
+
+  const rrf = new Map&lt;number, number&gt;();
+  vecRanked.forEach((r, i) =&gt; rrf.set(r.id, (rrf.get(r.id) ?? 0) + 1 / (60 + i + 1)));
+  ftsRanked.forEach((r, i) =&gt; rrf.set(r.id, (rrf.get(r.id) ?? 0) + 1 / (60 + i + 1)));
+
+  const byId = new Map(all.map((r) =&gt; [r.id, r]));
+  return [...rrf.entries()]
+    .sort((a, b) =&gt; b[1] - a[1])
+    .slice(0, topK)
+    .map(([id, score]) =&gt; {
+      const r = byId.get(id)!;
+      return { id, file: r.source_file, idx: r.chunk_index, content: r.content, score };
+    });
+}
+
+export async function answerWithCitations(question: string): Promise&lt;string&gt; {
+  const hits = await hybridSearch(question);
+  const context = hits.map((h) =&gt; `[${h.file}#${h.idx}]\n${h.content}`).join("\n\n---\n\n");
+  const res = await rawChat({
+    temperature: 0,
+    messages: [
+      {
+        role: "system",
+        content: "Answer ONLY using the sources below. Cite every fact inline like "
+          + "[file.md#0]. If the sources do not contain the answer, say 'I do not know from your notes.'",
+      },
+      { role: "user", content: `Sources:\n${context}\n\nQuestion: ${question}` },
+    ],
+  });
+  return res.choices[0].message.content ?? "";
+}</pre>
+    </div>
+
+    <div class="code-card py">
+      <div class="code-head"><span>Python 3.9+ · Hybrid Search + RRF (Copilot v2)</span><span class="code-file">hybrid_rag.py</span></div>
+      <pre>import json
+import re
+import sqlite3
+from typing import Any, Dict, List
+from ingest import embed_text
+from search import cosine_similarity
+from llm_client import raw_chat
+
+
+def safe_fts_query(q: str) -&gt; str:
+    words = [w for w in re.sub(r"[^a-zA-Z0-9_ ]", " ", q).split() if w]
+    return " OR ".join(f'"{w}"' for w in words)
+
+
+def hybrid_search(query: str, db_path: str = "copilot.db", top_k: int = 4) -&gt; List[Dict[str, Any]]:
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    rows = conn.execute(
+        "SELECT id, source_file, chunk_index, content, embedding_json FROM chunks"
+    ).fetchall()
+    q_vec = embed_text(query)
+
+    vec_ranked = sorted(
+        [(r["id"], cosine_similarity(q_vec, json.loads(r["embedding_json"]))) for r in rows],
+        key=lambda pair: pair[1],
+        reverse=True,
+    )[:15]
+
+    fts_q = safe_fts_query(query)
+    fts_rows = (
+        conn.execute(
+            "SELECT chunk_id AS id FROM chunks_fts WHERE chunks_fts MATCH ? "
+            "ORDER BY bm25(chunks_fts) LIMIT 15",
+            (fts_q,),
+        ).fetchall()
+        if fts_q
+        else []
+    )
+    conn.close()
+
+    rrf: Dict[int, float] = {}
+    for rank, (cid, _) in enumerate(vec_ranked, start=1):
+        rrf[cid] = rrf.get(cid, 0.0) + 1.0 / (60 + rank)
+    for rank, r in enumerate(fts_rows, start=1):
+        cid = int(r["id"])
+        rrf[cid] = rrf.get(cid, 0.0) + 1.0 / (60 + rank)
+
+    by_id = {r["id"]: r for r in rows}
+    top_ids = sorted(rrf.items(), key=lambda pair: pair[1], reverse=True)[:top_k]
+    return [
+        {
+            "id": cid,
+            "file": by_id[cid]["source_file"],
+            "idx": by_id[cid]["chunk_index"],
+            "content": by_id[cid]["content"],
+            "score": round(score, 5),
+        }
+        for cid, score in top_ids
+    ]
+
+
+def answer_with_citations(question: str) -&gt; str:
+    hits = hybrid_search(question)
+    context = "\n\n---\n\n".join(f"[{h['file']}#{h['idx']}]\n{h['content']}" for h in hits)
+    res = raw_chat({
+        "temperature": 0,
+        "messages": [
+            {
+                "role": "system",
+                "content": (
+                    "Answer ONLY using the sources below. Cite every fact inline like "
+                    "[file.md#0]. If the answer is missing, say 'I do not know from your notes.'"
+                ),
+            },
+            {"role": "user", "content": f"Sources:\n{context}\n\nQuestion: {question}"},
+        ],
+    })
+    return res["choices"][0]["message"]["content"] or ""</pre>
+    </div>
+  </div>
+
+  <div class="callout scale">
+    <p class="callout-title">In Production · Graduating to PostgreSQL + pgvector</p>
+    <p>
+      Scanning all SQLite rows in memory is fast up to roughly 10,000–50,000 small chunks. When you grow past that or need many users writing at once, move to <strong>PostgreSQL + pgvector</strong> with an <strong>HNSW index</strong> (a fast approximate nearest-neighbor graph so the DB skips most rows) and native Postgres full-text search. Your RRF merge logic stays identical!
+    </p>
+  </div>
+
+  <div class="sprint-task">
+    <div class="sprint-task-head">
+      <span class="sprint-task-title">Stop &amp; Code · Sprint 2.3 Exercise</span>
+      <span class="sprint-task-tag">Autocomplete OFF</span>
+    </div>
+    <ul class="checklist">
+      <li><span class="chk-box"></span><span>Put an exact fake error code (like <code>ERR_COFFEE_418</code>) inside one note. Test searching for it with pure vector search vs. hybrid search.</span></li>
+      <li><span class="chk-box"></span><span>Ask a question that is <em>not</em> in your notes (e.g., "What is the capital of Mars?"). Confirm Copilot v2 refuses instead of hallucinating.</span></li>
+      <li><span class="chk-box"></span><span>Add a tiny post-check function <code>extractCitations(answer)</code> that pulls every <code>[filename#idx]</code> tag with regex and verifies that tag actually came from <code>hits</code>!</span></li>
+    </ul>
+  </div>
+
+  <div class="tutor-box">
+    <p class="tutor-box-label">Rule 03 · Socratic Tutor Prompt</p>
+    <p>"SQLite throws an fts5 syntax error when a user types a question containing quotes or hyphens. Do not fix my safe_fts_query function. Ask me one question about what characters FTS5 treats as operators."</p>
+  </div>
+
+  <div class="hint-strip">
+    <div class="hint-label">Hint (flip page to read)</div>
+    <div class="hint-flipped">Wrap each cleaned word in double quotes inside FTS5 MATCH. For citations regex, match /\[([^\]]+#\d+)\]/g and compare against a Set of allowed hit labels.</div>
+  </div>
+
+  <div class="exit-box">
+    <p class="exit-box-title">Phase 2 Exit Check (Ready for Phase 3?)</p>
+    <ul class="checklist">
+      <li><span class="chk-box"></span><span>I can explain why parameterized <code>?</code> SQL queries prevent SQL injection.</span></li>
+      <li><span class="chk-box"></span><span>I know why hybrid search beats pure vector search for exact codes and rare words.</span></li>
+      <li><span class="chk-box"></span><span>My Copilot v2 answers with real <code>[file.md#idx]</code> citations and says "I do not know" when sources miss.</span></li>
+    </ul>
+  </div>
+</section>

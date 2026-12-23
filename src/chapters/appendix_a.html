@@ -1,0 +1,205 @@
+<!-- APPENDIX A: CHEAT SHEETS, PROMPTS, DEBUGGING & SPRINT LOG -->
+<section id="appendix_a" class="chapter" data-running-left="Appendix A" data-running-right="Cheat Sheets &amp; Logs">
+  <div class="chapter-header">
+    <p class="chapter-eyebrow">Appendix A</p>
+    <h1 class="chapter-title">Cheat Sheets, Socratic Prompts &amp; Sprint Logs</h1>
+    <p class="chapter-lead">
+      Keep these reference pages bookmarked while you code. Use the blank Sprint Log table at the end to track your progress on paper or tablet.
+    </p>
+  </div>
+
+  <h2 class="sec-title"><span class="sec-num">A.1</span> JS/TS + Zod ↔ Python + Pydantic Cheat Sheet</h2>
+  <table class="book-table">
+    <thead>
+      <tr>
+        <th style="width: 24%;">Task</th>
+        <th style="width: 38%;">TypeScript / Zod</th>
+        <th>Python 3.9+ / Pydantic v2</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Required string</td>
+        <td><code>z.string().min(1)</code></td>
+        <td><code>str = Field(min_length=1)</code></td>
+      </tr>
+      <tr>
+        <td>Optional field</td>
+        <td><code>z.string().optional()</code></td>
+        <td><code>Optional[str] = None</code></td>
+      </tr>
+      <tr>
+        <td>Enum / union</td>
+        <td><code>z.enum(["a", "b"])</code></td>
+        <td><code>Literal["a", "b"]</code></td>
+      </tr>
+      <tr>
+        <td>List with default</td>
+        <td><code>z.array(z.string()).default([])</code></td>
+        <td><code>List[str] = Field(default_factory=list)</code></td>
+      </tr>
+      <tr>
+        <td>Parse JSON string</td>
+        <td><code>S.safeParse(JSON.parse(raw))</code></td>
+        <td><code>M.model_validate_json(raw)</code></td>
+      </tr>
+      <tr>
+        <td>Object → JSON</td>
+        <td><code>JSON.stringify(obj)</code></td>
+        <td><code>json.dumps(d)</code> / <code>m.model_dump_json()</code></td>
+      </tr>
+      <tr>
+        <td>Filter + Map</td>
+        <td><code>xs.filter(f).map(g)</code></td>
+        <td><code>[g(x) for x in xs if f(x)]</code></td>
+      </tr>
+      <tr>
+        <td>Safe dict lookup</td>
+        <td><code>obj?.key ?? "fallback"</code></td>
+        <td><code>d.get("key", "fallback")</code></td>
+      </tr>
+      <tr>
+        <td>HTTP POST JSON</td>
+        <td><code>fetch(url, { method: "POST", ... })</code></td>
+        <td><code>urllib.request</code> or <code>httpx.post(...)</code></td>
+      </tr>
+      <tr>
+        <td>Load <code>.env</code></td>
+        <td><code>npx tsx --env-file=.env app.ts</code></td>
+        <td><code>load_dotenv()</code> (<code>python-dotenv</code>)</td>
+      </tr>
+      <tr>
+        <td>Read SQLite</td>
+        <td><code>import { DatabaseSync } from "node:sqlite"</code></td>
+        <td><code>import sqlite3</code> (built-in)</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 class="sec-title"><span class="sec-num">A.2</span> Rule 03 · Socratic Tutor Prompt Library</h2>
+  <p>Copy any prompt below into an AI chat whenever you are stuck. Fill in the brackets.</p>
+
+  <div class="tutor-box">
+    <p class="tutor-box-label">1. Debugging Without Spoilers</p>
+    <p>"I am studying as a junior dev with autocomplete OFF. Do NOT write or rewrite my code. Read my error below and ask me ONE short question to help me trace which line caused it. Code snippet: [paste]. Error: [paste]."</p>
+  </div>
+  <div class="tutor-box">
+    <p class="tutor-box-label">2. Understanding a Backend / Database Concept</p>
+    <p>"Explain [concept, e.g., foreign keys / SSE / FTS5] using one everyday analogy and one comparison to JavaScript or React. Keep sentences short. End with 1 quiz question to check if I got it."</p>
+  </div>
+  <div class="tutor-box">
+    <p class="tutor-box-label">3. Code Review After I Finish a Sprint</p>
+    <p>"I finished [Sprint X.Y]. Do not rewrite my file. Point out the 2 biggest risks (security, crash, or wasted tokens) and ask me how I would fix each one."</p>
+  </div>
+  <div class="tutor-box">
+    <p class="tutor-box-label">4. Translating JS Mental Model to Python</p>
+    <p>"I know how to write [concept] in JavaScript. Show me only the 3-line Python difference and ask me to write the full function myself."</p>
+  </div>
+
+  <h2 class="sec-title"><span class="sec-num">A.3</span> Common Errors Debugging Playbook</h2>
+  <table class="book-table">
+    <thead>
+      <tr>
+        <th style="width: 30%;">Symptom / Error</th>
+        <th style="width: 32%;">Most Likely Cause</th>
+        <th>First Check</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>401 Unauthorized</code></td>
+        <td><code>.env</code> not loaded or bad key</td>
+        <td>Print <code>Boolean(key)</code> (never the key itself!)</td>
+      </tr>
+      <tr>
+        <td><code>404 Not Found</code> on AI call</td>
+        <td>Missing <code>/v1</code> or wrong model name</td>
+        <td>Confirm <code>AI_BASE_URL</code> ends in <code>/v1</code></td>
+      </tr>
+      <tr>
+        <td><code>JSON.parse</code> SyntaxError</td>
+        <td>Model wrapped reply in <code>```json</code></td>
+        <td>Log raw string and run <code>stripFences()</code></td>
+      </tr>
+      <tr>
+        <td><code>400</code> on tool turn 2</td>
+        <td>Missing assistant <code>tool_calls</code> msg</td>
+        <td>Push assistant message BEFORE <code>role:"tool"</code></td>
+      </tr>
+      <tr>
+        <td><code>fts5: syntax error</code></td>
+        <td>Raw punctuation inside <code>MATCH</code></td>
+        <td>Clean punctuation and quote each token</td>
+      </tr>
+      <tr>
+        <td><code>curl</code> shows stream all at once</td>
+        <td>Output buffering in terminal</td>
+        <td>Add <code>-N</code> flag: <code>curl -N ...</code></td>
+      </tr>
+      <tr>
+        <td>MCP client hangs forever</td>
+        <td>Missing newline or stdout flush, or stray <code>print()</code></td>
+        <td>Flush stdout; send logs only to <code>stderr</code></td>
+      </tr>
+      <tr>
+        <td><code>CORS error</code> in React</td>
+        <td>Frontend port not allowed by API</td>
+        <td>Add exact origin (e.g., <code>http://localhost:5173</code>)</td>
+      </tr>
+      <tr>
+        <td>SQLite data resets after deploy</td>
+        <td>No persistent volume attached</td>
+        <td>Mount a disk volume for <code>copilot.db</code></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="section-break"></div>
+
+  <h2 class="sec-title"><span class="sec-num">A.4</span> Printable Sprint Log Sheet (18 Sprints)</h2>
+  <p class="small-note">Write down the date, time spent, and one short lesson learned after every sprint. Remember Rule 01: progress is counted in sprints, never calendar weeks.</p>
+
+  <table class="log-table">
+    <thead>
+      <tr>
+        <th style="width: 14%;">Sprint</th>
+        <th style="width: 13%;">Date</th>
+        <th style="width: 11%;">Hours</th>
+        <th style="width: 10%;">No Auto?</th>
+        <th>One thing that surprised me / bug I solved</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>0.1</strong> TS + Zod</td><td></td><td></td><td>☐</td><td></td></tr>
+      <tr><td><strong>0.2</strong> Py + Pyd</td><td></td><td></td><td>☐</td><td></td></tr>
+      <tr><td><strong>0.3</strong> Stream v0</td><td></td><td></td><td>☐</td><td></td></tr>
+      <tr><td><strong>1.1</strong> Raw Chat</td><td></td><td></td><td>☐</td><td></td></tr>
+      <tr><td><strong>1.2</strong> JSON Out</td><td></td><td></td><td>☐</td><td></td></tr>
+      <tr><td><strong>1.3</strong> Tools v1</td><td></td><td></td><td>☐</td><td></td></tr>
+      <tr><td><strong>2.1</strong> SQLite/Emb</td><td></td><td></td><td>☐</td><td></td></tr>
+      <tr><td><strong>2.2</strong> Cosine Vec</td><td></td><td></td><td>☐</td><td></td></tr>
+      <tr><td><strong>2.3</strong> Hybrid v2</td><td></td><td></td><td>☐</td><td></td></tr>
+      <tr><td><strong>3.1</strong> Guardrails</td><td></td><td></td><td>☐</td><td></td></tr>
+      <tr><td><strong>3.2</strong> Memory DB</td><td></td><td></td><td>☐</td><td></td></tr>
+      <tr><td><strong>3.3</strong> MCP v3</td><td></td><td></td><td>☐</td><td></td></tr>
+      <tr><td><strong>4.1</strong> Traces DB</td><td></td><td></td><td>☐</td><td></td></tr>
+      <tr><td><strong>4.2</strong> LLM Judge</td><td></td><td></td><td>☐</td><td></td></tr>
+      <tr><td><strong>4.3</strong> Budget v4</td><td></td><td></td><td>☐</td><td></td></tr>
+      <tr><td><strong>5.1</strong> React UI</td><td></td><td></td><td>☐</td><td></td></tr>
+      <tr><td><strong>5.2</strong> Benchmarks</td><td></td><td></td><td>☐</td><td></td></tr>
+      <tr><td><strong>5.3</strong> Ship v5</td><td></td><td></td><td>☐</td><td></td></tr>
+    </tbody>
+  </table>
+
+  <h3 class="sub-title">Personal Notes &amp; Ideas for Next Projects</h3>
+  <table class="log-table">
+    <tbody>
+      <tr><td style="height: 36px;"></td></tr>
+      <tr><td style="height: 36px;"></td></tr>
+      <tr><td style="height: 36px;"></td></tr>
+      <tr><td style="height: 36px;"></td></tr>
+      <tr><td style="height: 36px;"></td></tr>
+      <tr><td style="height: 36px;"></td></tr>
+    </tbody>
+  </table>
+</section>

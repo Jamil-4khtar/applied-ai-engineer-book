@@ -1,0 +1,448 @@
+<!-- CHAPTER 5: PHASE 4 — PRODUCTION EVALS -->
+<section id="ch05_phase4" class="chapter" data-running-left="Chapter 5 · Phase 4" data-running-right="Production Evals">
+  <div class="chapter-header">
+    <p class="chapter-eyebrow">Chapter 5 · Phase 4</p>
+    <h1 class="chapter-title">Production Evals: Tracing, LLM Judges &amp; Cost Guardrails</h1>
+    <p class="chapter-lead">
+      Testing an AI app by chatting with it twice is guessing, not engineering. In this chapter you log every request, score answers automatically against a golden test sheet, and add real dollar budgets. Welcome to <strong>Copilot v4</strong>.
+    </p>
+    <div class="chapter-meta">
+      <span class="badge badge-accent">3 Sprints · 4–6 Hours</span>
+      <span class="badge">SQLite Traces</span>
+      <span class="badge">Copilot v4</span>
+    </div>
+  </div>
+
+  <figure class="diagram">
+    <svg viewBox="0 0 680 144" role="img" aria-label="Automated evaluation pipeline with deterministic code checks followed by an LLM judge">
+      <rect x="8" y="8" width="664" height="128" rx="6" fill="#fffdf9" stroke="#d9d4c9" />
+      <text x="24" y="30" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#0f5f5e" letter-spacing="0.08em">EVAL PIPELINE: CHEAP CODE CHECKS FIRST, LLM JUDGE SECOND</text>
+
+      <rect x="24" y="48" width="112" height="62" rx="4" fill="#edf4f9" stroke="#1f5476" />
+      <text x="80" y="72" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#1f5476">Golden Set</text>
+      <text x="80" y="87" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#3f4a4d">15 real Qs +</text>
+      <text x="80" y="99" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#3f4a4d">5 trap Qs</text>
+
+      <line x1="136" y1="79" x2="156" y2="79" stroke="#5d686b" stroke-width="1.4" />
+      <polygon points="156,79 149,75 149,83" fill="#5d686b" />
+
+      <rect x="158" y="48" width="112" height="62" rx="4" fill="#f6f4ee" stroke="#5d686b" />
+      <text x="214" y="72" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#1e2426">Copilot v4</text>
+      <text x="214" y="87" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#5d686b">Logs trace,</text>
+      <text x="214" y="99" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#5d686b">tokens &amp; time</text>
+
+      <line x1="270" y1="79" x2="290" y2="79" stroke="#5d686b" stroke-width="1.4" />
+      <polygon points="290,79 283,75 283,83" fill="#5d686b" />
+
+      <rect x="292" y="48" width="116" height="62" rx="4" fill="#ecf5f4" stroke="#0f5f5e" />
+      <text x="350" y="72" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#0f5f5e">Code Checks</text>
+      <text x="350" y="87" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#3f4a4d">Valid citation?</text>
+      <text x="350" y="99" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#3f4a4d">Free &amp; instant</text>
+
+      <line x1="408" y1="79" x2="428" y2="79" stroke="#5d686b" stroke-width="1.4" />
+      <polygon points="428,79 421,75 421,83" fill="#5d686b" />
+
+      <rect x="430" y="48" width="112" height="62" rx="4" fill="#fcf3eb" stroke="#8f4717" />
+      <text x="486" y="72" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#8f4717">LLM Judge</text>
+      <text x="486" y="87" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#3f4a4d">temp = 0 rubric</text>
+      <text x="486" y="99" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#3f4a4d">Scores 1 to 5</text>
+
+      <line x1="542" y1="79" x2="562" y2="79" stroke="#5d686b" stroke-width="1.4" />
+      <polygon points="562,79 555,75 555,83" fill="#5d686b" />
+
+      <rect x="564" y="48" width="92" height="62" rx="4" fill="#0f5f5e" />
+      <text x="610" y="72" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#fff">Scorecard</text>
+      <text x="610" y="87" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#e6f2f1">Pass %, $</text>
+      <text x="610" y="99" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#e6f2f1">&amp; latency</text>
+    </svg>
+    <figcaption><strong>Figure 5.1.</strong> Always run cheap code checks (citation validity, refusal regex, latency) before spending tokens on an LLM judge.</figcaption>
+  </figure>
+
+  <!-- SPRINT 4.1 -->
+  <div id="ch05_s1" class="sprint-banner">
+    <div class="sprint-banner-top">
+      <span>Sprint 4.1</span>
+      <span>60–90 Min · 20-Min Theory Cap</span>
+    </div>
+    <h2>Request Tracing in SQLite</h2>
+    <p>Record every prompt, retrieved chunk, token count, latency, and cost so you can debug real failures.</p>
+  </div>
+
+  <div class="callout primer">
+    <p class="callout-title">Gentle Primer · What Is a Trace?</p>
+    <p>
+      In normal web apps, a server log says <code>POST /ask 200 OK 420ms</code>. In AI apps, HTTP 200 does <strong>not</strong> mean the answer was right! A <strong>trace</strong> saves the extra details behind that one request: which chunks were retrieved, how many tokens were spent, how long it took, and what the model actually replied.
+    </p>
+  </div>
+
+  <div class="code-card sql">
+    <div class="code-head"><span>SQL · Traces Table</span><span class="code-file">traces_schema.sql</span></div>
+    <pre>CREATE TABLE IF NOT EXISTS traces (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+  question TEXT NOT NULL,
+  retrieved_json TEXT NOT NULL,
+  answer TEXT,
+  input_tokens INTEGER DEFAULT 0,
+  output_tokens INTEGER DEFAULT 0,
+  cost_usd REAL DEFAULT 0.0,
+  latency_ms INTEGER NOT NULL,
+  status TEXT NOT NULL,       -- 'ok' | 'error' | 'budget_blocked'
+  error_msg TEXT
+);</pre>
+  </div>
+
+  <div class="dual-code">
+    <div class="code-card ts">
+      <div class="code-head"><span>TypeScript · Minimal Trace Logger</span><span class="code-file">tracer.ts</span></div>
+      <pre>import { DatabaseSync } from "node:sqlite";
+
+export type TraceRecord = {
+  question: string;
+  retrieved: string[];
+  answer: string | null;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+  latencyMs: number;
+  status: "ok" | "error" | "budget_blocked";
+  errorMsg?: string | null;
+};
+
+export function logTrace(t: TraceRecord, dbPath = "copilot.db") {
+  const db = new DatabaseSync(dbPath);
+  db.exec(`CREATE TABLE IF NOT EXISTS traces (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    question TEXT NOT NULL, retrieved_json TEXT NOT NULL,
+    answer TEXT, input_tokens INTEGER DEFAULT 0,
+    output_tokens INTEGER DEFAULT 0, cost_usd REAL DEFAULT 0.0,
+    latency_ms INTEGER NOT NULL, status TEXT NOT NULL, error_msg TEXT
+  );`);
+  db.prepare(
+    `INSERT INTO traces (question, retrieved_json, answer, input_tokens,
+     output_tokens, cost_usd, latency_ms, status, error_msg)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    t.question, JSON.stringify(t.retrieved), t.answer,
+    t.inputTokens, t.outputTokens, t.costUsd,
+    t.latencyMs, t.status, t.errorMsg ?? null
+  );
+}</pre>
+    </div>
+
+    <div class="code-card py">
+      <div class="code-head"><span>Python 3.9+ · Minimal Trace Logger</span><span class="code-file">tracer.py</span></div>
+      <pre>import json
+import sqlite3
+from typing import List, Optional
+
+
+def log_trace(
+    question: str,
+    retrieved: List[str],
+    answer: Optional[str],
+    input_tokens: int,
+    output_tokens: int,
+    cost_usd: float,
+    latency_ms: int,
+    status: str,
+    error_msg: Optional[str] = None,
+    db_path: str = "copilot.db",
+) -&gt; None:
+    conn = sqlite3.connect(db_path)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS traces (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            question TEXT NOT NULL, retrieved_json TEXT NOT NULL,
+            answer TEXT, input_tokens INTEGER DEFAULT 0,
+            output_tokens INTEGER DEFAULT 0, cost_usd REAL DEFAULT 0.0,
+            latency_ms INTEGER NOT NULL, status TEXT NOT NULL, error_msg TEXT
+        )
+    """)
+    conn.execute(
+        "INSERT INTO traces (question, retrieved_json, answer, input_tokens, "
+        "output_tokens, cost_usd, latency_ms, status, error_msg) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            question, json.dumps(retrieved), answer,
+            input_tokens, output_tokens, cost_usd,
+            latency_ms, status, error_msg,
+        ),
+    )
+    conn.commit()
+    conn.close()</pre>
+    </div>
+  </div>
+
+  <div class="sprint-task">
+    <div class="sprint-task-head">
+      <span class="sprint-task-title">Stop &amp; Code · Sprint 4.1 Exercise</span>
+      <span class="sprint-task-tag">Autocomplete OFF</span>
+    </div>
+    <ul class="checklist">
+      <li><span class="chk-box"></span><span>Wrap your Phase 2 <code>answerWithCitations</code> call in a timer (<code>Date.now()</code> / <code>time.perf_counter()</code>) and log every call into <code>traces</code>.</span></li>
+      <li><span class="chk-box"></span><span>Write one SQL query that prints the average latency and total token cost of the last 20 requests.</span></li>
+      <li><span class="chk-box"></span><span>Trigger one intentional error (wrong model name) and confirm <code>status = 'error'</code> is still saved in <code>traces</code>.</span></li>
+    </ul>
+  </div>
+
+  <div class="tutor-box">
+    <p class="tutor-box-label">Rule 03 · Socratic Tutor Prompt</p>
+    <p>"Why should a tracer log errors as well as successful answers? And why should it save retrieved_json (the exact chunk IDs) rather than only the final answer? Quiz me first."</p>
+  </div>
+
+  <div class="hint-strip">
+    <div class="hint-label">Hint (flip page to read)</div>
+    <div class="hint-flipped">Use try/finally (or try/except + re-raise) so log_trace runs even when the LLM request throws. SQL: SELECT AVG(latency_ms), SUM(cost_usd) FROM traces;</div>
+  </div>
+
+  <!-- SPRINT 4.2 -->
+  <div id="ch05_s2" class="sprint-banner">
+    <div class="sprint-banner-top">
+      <span>Sprint 4.2</span>
+      <span>90–120 Min · 20-Min Theory Cap</span>
+    </div>
+    <h2>Golden Test Set &amp; Automated LLM Judge</h2>
+    <p>Build a repeatable pass/fail eval script that grades faithfulness, relevance, and trap refusals.</p>
+  </div>
+
+  <p>
+    An <strong>eval</strong> (automated evaluation) is a unit test for an AI app. You start with a small <strong>golden set</strong>: 15 real questions whose answers live inside your notes, plus 5 <strong>unanswerable traps</strong> where the right reply is "I do not know from your notes."
+  </p>
+
+  <div class="callout warn">
+    <p class="callout-title">Watch Out · LLM Judges Have Blind Spots</p>
+    <p>
+      An <strong>LLM judge</strong> (using one AI call at <code>temperature: 0</code> to grade another AI answer) is fast, not perfect. Judges tend to favor longer, politer replies and sometimes miss subtle math errors. Always pair a judge with deterministic code checks (like verifying every <code>[file#idx]</code> citation actually exists), and manually spot-check 5 judge grades whenever you change your rubric!
+    </p>
+  </div>
+
+  <div class="dual-code">
+    <div class="code-card ts">
+      <div class="code-head"><span>TypeScript · Deterministic Check + LLM Judge</span><span class="code-file">evals.ts</span></div>
+      <pre>import { z } from "zod";
+import { rawChat } from "./llmClient";
+
+const JudgeSchema = z.object({
+  faithful: z.number().int().min(1).max(5),
+  complete: z.number().int().min(1).max(5),
+  pass: z.boolean(),
+  reason: z.string().max(240),
+});
+export type JudgeVerdict = z.infer&lt;typeof JudgeSchema&gt;;
+
+export function checkCitations(answer: string, allowed: string[]): boolean {
+  const tags = [...answer.matchAll(/\[([^\]]+#\d+)\]/g)].map((m) =&gt; m[1]);
+  if (tags.length === 0) return false;
+  const set = new Set(allowed);
+  return tags.every((tag) =&gt; set.has(tag));
+}
+
+export async function judgeAnswer(
+  question: string,
+  expected: string,
+  actual: string,
+  sources: string
+): Promise&lt;JudgeVerdict&gt; {
+  const res = await rawChat({
+    temperature: 0,
+    response_format: { type: "json_object" },
+    messages: [
+      {
+        role: "system",
+        content: "Grade strictly as JSON: {faithful:1-5, complete:1-5, "
+          + "pass:boolean, reason:string}. Score faithful=1 if any claim "
+          + "is missing from Sources. pass=true only if faithful&gt;=4 and complete&gt;=4.",
+      },
+      {
+        role: "user",
+        content: `Q: ${question}\nExpected: ${expected}\n`
+          + `Actual: ${actual}\nSources:\n${sources}`,
+      },
+    ],
+  });
+  const text = res.choices[0].message.content ?? "{}";
+  return JudgeSchema.parse(JSON.parse(text));
+}</pre>
+    </div>
+
+    <div class="code-card py">
+      <div class="code-head"><span>Python 3.9+ · Deterministic Check + LLM Judge</span><span class="code-file">evals.py</span></div>
+      <pre>import json
+import re
+from typing import List
+from pydantic import BaseModel, Field
+from llm_client import raw_chat
+
+
+class JudgeVerdict(BaseModel):
+    faithful: int = Field(ge=1, le=5)
+    complete: int = Field(ge=1, le=5)
+    passed: bool
+    reason: str = Field(max_length=240)
+
+
+def check_citations(answer: str, allowed: List[str]) -&gt; bool:
+    tags = re.findall(r"\[([^\]]+#\d+)\]", answer)
+    if not tags:
+        return False
+    allowed_set = set(allowed)
+    return all(tag in allowed_set for tag in tags)
+
+
+def judge_answer(
+    question: str, expected: str, actual: str, sources: str
+) -&gt; JudgeVerdict:
+    res = raw_chat({
+        "temperature": 0,
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {
+                "role": "system",
+                "content": (
+                    "Grade strictly as JSON: {faithful:1-5, complete:1-5, "
+                    "passed:bool, reason:str}. Score faithful=1 if any claim "
+                    "is not in Sources. passed=true only if faithful>=4 and complete>=4."
+                ),
+            },
+            {
+                "role": "user",
+                "content": (
+                    f"Q: {question}\nExpected: {expected}\n"
+                    f"Actual: {actual}\nSources:\n{sources}"
+                ),
+            },
+        ],
+    })
+    raw = res["choices"][0]["message"]["content"] or "{}"
+    return JudgeVerdict.model_validate_json(raw)</pre>
+    </div>
+  </div>
+
+  <div class="sprint-task">
+    <div class="sprint-task-head">
+      <span class="sprint-task-title">Stop &amp; Code · Sprint 4.2 Exercise</span>
+      <span class="sprint-task-tag">Autocomplete OFF</span>
+    </div>
+    <ul class="checklist">
+      <li><span class="chk-box"></span><span>Write <code>golden_set.json</code> with 8 answerable questions (with expected key facts) and 2 unanswerable trap questions.</span></li>
+      <li><span class="chk-box"></span><span>Write a runner script that loops over <code>golden_set.json</code>, runs Copilot v2, checks citations, checks traps for "do not know", and calls <code>judgeAnswer</code>.</span></li>
+      <li><span class="chk-box"></span><span>Print a clean summary line: <code>Pass rate: X/10 | Valid citations: Y/8 | Trap refusals: Z/2</code>.</span></li>
+      <li><span class="chk-box"></span><span>Read 2 failing rows and decide: was it a bad search chunk (Phase 2 bug) or a weak prompt (Phase 1 bug)?</span></li>
+    </ul>
+  </div>
+
+  <div class="tutor-box">
+    <p class="tutor-box-label">Rule 03 · Socratic Tutor Prompt</p>
+    <p>"Two of my golden eval questions failed because the right note was never retrieved in top 4. Should I rewrite my system prompt or fix chunking/search first? Ask me one question before answering."</p>
+  </div>
+
+  <div class="hint-strip">
+    <div class="hint-label">Hint (flip page to read)</div>
+    <div class="hint-flipped">Never call the LLM judge on trap questions first — check "do not know" with simple lowercase substring matching in code first.</div>
+  </div>
+
+  <!-- SPRINT 4.3 -->
+  <div id="ch05_s3" class="sprint-banner">
+    <div class="sprint-banner-top">
+      <span>Sprint 4.3 · Copilot v4</span>
+      <span>60–90 Min · 20-Min Theory Cap</span>
+    </div>
+    <h2>Cost Guardrails, Budgets &amp; Timeouts</h2>
+    <p>Protect your wallet and keep your app responsive when an upstream AI API stalls or loops.</p>
+  </div>
+
+  <p>
+    A runaway loop or a viral link can burn your monthly API budget in ten minutes. Every production AI endpoint needs four simple guardrails before going public:
+  </p>
+  <ul>
+    <li><strong>Per-request <code>max_tokens</code> cap:</strong> stops one prompt from producing a 10-page essay (for example, <code>max_tokens: 500</code>).</li>
+    <li><strong>Timeout:</strong> cancels hung API calls after 15–30 seconds instead of tying up your server forever.</li>
+    <li><strong>Input length cap:</strong> your Zod/Pydantic schema rejects a 200,000-character paste before calling the LLM!</li>
+    <li><strong>Daily spend cap:</strong> sums today's <code>cost_usd</code> in SQLite and returns a polite HTTP <strong>429</strong> message once the limit is hit.</li>
+  </ul>
+
+  <div class="dual-code">
+    <div class="code-card ts">
+      <div class="code-head"><span>TypeScript · Daily Budget Check + Timeout</span><span class="code-file">guardrails.ts</span></div>
+      <pre>import { DatabaseSync } from "node:sqlite";
+
+export function checkDailyBudget(
+  maxDailyUsd = 0.50,
+  dbPath = "copilot.db"
+): { allowed: boolean; spentUsd: number } {
+  const db = new DatabaseSync(dbPath);
+  const row = db.prepare(
+    "SELECT COALESCE(SUM(cost_usd), 0) AS total "
+    + "FROM traces WHERE date(created_at) = date('now')"
+  ).get() as { total: number };
+  const spent = Number(row.total ?? 0);
+  return { allowed: spent &lt; maxDailyUsd, spentUsd: spent };
+}
+
+export async function fetchWithTimeout(url: string, init: RequestInit, ms = 15000) {
+  return fetch(url, { ...init, signal: AbortSignal.timeout(ms) });
+}</pre>
+    </div>
+
+    <div class="code-card py">
+      <div class="code-head"><span>Python 3.9+ · Daily Budget Check</span><span class="code-file">guardrails.py</span></div>
+      <pre>import sqlite3
+from typing import Tuple
+
+
+def check_daily_budget(
+    max_daily_usd: float = 0.50,
+    db_path: str = "copilot.db",
+) -&gt; Tuple[bool, float]:
+    conn = sqlite3.connect(db_path)
+    row = conn.execute(
+        "SELECT COALESCE(SUM(cost_usd), 0.0) FROM traces "
+        "WHERE date(created_at) = date('now')"
+    ).fetchone()
+    conn.close()
+    spent = float(row[0] or 0.0)
+    return (spent &lt; max_daily_usd, spent)</pre>
+    </div>
+  </div>
+
+  <div class="callout scale">
+    <p class="callout-title">In Production · Observability Tools</p>
+    <p>
+      Your SQLite <code>traces</code> table gives you 80% of what paid tools do for zero dollars. When a team grows and needs shared dashboards, prompt versioning, and multi-service traces, tools like <strong>Langfuse</strong> (open-source), <strong>Braintrust</strong>, or <strong>Arize Phoenix</strong> plug straight into the same trace concepts you just built.
+    </p>
+  </div>
+
+  <div class="sprint-task">
+    <div class="sprint-task-head">
+      <span class="sprint-task-title">Stop &amp; Code · Sprint 4.3 Exercise</span>
+      <span class="sprint-task-tag">Autocomplete OFF</span>
+    </div>
+    <ul class="checklist">
+      <li><span class="chk-box"></span><span>Add <code>max_tokens: 450</code> and a 15-second timeout to your chat wrapper.</span></li>
+      <li><span class="chk-box"></span><span>Add a Zod/Pydantic cap of <code>max_length = 600</code> characters on incoming user questions.</span></li>
+      <li><span class="chk-box"></span><span>Run <code>checkDailyBudget(0.0001)</code> after logging one trace and confirm your endpoint returns HTTP <code>429</code> and logs <code>status = 'budget_blocked'</code>.</span></li>
+    </ul>
+  </div>
+
+  <div class="tutor-box">
+    <p class="tutor-box-label">Rule 03 · Socratic Tutor Prompt</p>
+    <p>"Why should checkDailyBudget run BEFORE calling the LLM API rather than after? And what race condition could happen if 50 users send a request at the exact same millisecond? Quiz me gently."</p>
+  </div>
+
+  <div class="hint-strip">
+    <div class="hint-label">Hint (flip page to read)</div>
+    <div class="hint-flipped">SQLite's COALESCE(SUM(...), 0) prevents NULL when the traces table is empty on day 1. Use date('now') in SQLite for UTC date matching.</div>
+  </div>
+
+  <div class="exit-box">
+    <p class="exit-box-title">Phase 4 Exit Check (Ready for Phase 5?)</p>
+    <ul class="checklist">
+      <li><span class="chk-box"></span><span>Every Copilot request logs tokens, latency, cost, and retrieved chunk IDs to SQLite.</span></li>
+      <li><span class="chk-box"></span><span>My eval runner prints a real pass rate, valid citation rate, and trap refusal rate.</span></li>
+      <li><span class="chk-box"></span><span>My server enforces input length, timeout, <code>max_tokens</code>, and a daily dollar budget cap.</span></li>
+    </ul>
+  </div>
+</section>

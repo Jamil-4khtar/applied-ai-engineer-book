@@ -1,0 +1,326 @@
+<!-- APPENDIX B: COMPLETE ANSWER KEY -->
+<section id="appendix_b_answers" class="chapter" data-running-left="Appendix B · Answer Key" data-running-right="Reference Solutions">
+  <div class="chapter-header">
+    <p class="chapter-eyebrow">Appendix B</p>
+    <h1 class="chapter-title">Complete Answer Key (TS &amp; Python)</h1>
+    <p class="chapter-lead">
+      Reference solutions for every "Stop &amp; Code" exercise from Sprint 0.1 through Sprint 5.2.
+    </p>
+  </div>
+
+  <div class="answer-key-warn">
+    <p class="callout-title" style="color: #8f4717;">Rule 03 Warning · Try for 30 Minutes First</p>
+    <p style="margin: 0; font-size: 13px;">
+      Only read an answer below after you have written an attempt, hit a real error, read the upside-down hint, and tried one Socratic tutor question. Comparing <em>your</em> attempt against the key teaches ten times more than copying it first.
+    </p>
+  </div>
+
+  <h2 class="sec-title"><span class="sec-num">B.0</span> Phase 0 Solutions (Sprints 0.1 – 0.3)</h2>
+  <div class="dual-code">
+    <div class="code-card ts">
+      <div class="code-head"><span>TypeScript · Sprint 0.1 (NoteMetaSchema)</span><span class="code-file">answer_0_1.ts</span></div>
+      <pre>import { z } from "zod";
+
+export const NoteMetaSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  tags: z.array(z.string()).default([]),
+  updatedAt: z.string().optional(),
+});
+export type NoteMeta = z.infer&lt;typeof NoteMetaSchema&gt;;
+
+const res = NoteMetaSchema.safeParse({ id: "n1", title: "SQL", tags: "oops" });
+if (!res.success) {
+  for (const issue of res.error.issues) {
+    console.log(issue.path.join("."), "-&gt;", issue.message);
+  }
+}</pre>
+    </div>
+
+    <div class="code-card py">
+      <div class="code-head"><span>Python 3.9+ · Sprint 0.2 (NoteMeta)</span><span class="code-file">answer_0_2.py</span></div>
+      <pre>from typing import List, Optional
+from pydantic import BaseModel, Field
+
+
+class NoteMeta(BaseModel):
+    id: str = Field(min_length=1)
+    title: str = Field(min_length=1)
+    tags: List[str] = Field(default_factory=list)
+    updated_at: Optional[str] = None
+
+
+meta = NoteMeta.model_validate_json('{"id":"n1","title":"SQL"}')
+print(meta.model_dump())</pre>
+    </div>
+  </div>
+
+  <div class="dual-code">
+    <div class="code-card ts">
+      <div class="code-head"><span>TypeScript · Sprint 0.3 (/health + Safe JSON.parse)</span><span class="code-file">answer_0_3.ts</span></div>
+      <pre>// Inside http.createServer callback:
+if (req.method === "GET" &amp;&amp; req.url === "/health") {
+  res.writeHead(200, { "Content-Type": "application/json" });
+  res.end(JSON.stringify({ status: "ok", version: "v0" }));
+  return;
+}
+
+let raw: unknown;
+try {
+  raw = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+} catch {
+  res.writeHead(400, { "Content-Type": "application/json" });
+  res.end(JSON.stringify({ error: "Invalid JSON body" }));
+  return;
+}</pre>
+    </div>
+
+    <div class="code-card py">
+      <div class="code-head"><span>Python 3.9+ · Sprint 0.3 (FastAPI /health)</span><span class="code-file">answer_0_3.py</span></div>
+      <pre>from typing import Dict
+
+@app.get("/health")
+async def health() -&gt; Dict[str, str]:
+    return {"status": "ok", "version": "v0"}</pre>
+    </div>
+  </div>
+
+  <h2 class="sec-title"><span class="sec-num">B.1</span> Phase 1 Solutions (Sprints 1.1 – 1.3)</h2>
+  <div class="dual-code">
+    <div class="code-card ts">
+      <div class="code-head"><span>TypeScript · Sprint 1.1 (Cost Math)</span><span class="code-file">answer_1_1.ts</span></div>
+      <pre>export function estimateCostUsd(
+  inTok: number, outTok: number, inPerM: number, outPerM: number
+): number {
+  return (inTok / 1_000_000) * inPerM + (outTok / 1_000_000) * outPerM;
+}</pre>
+    </div>
+
+    <div class="code-card py">
+      <div class="code-head"><span>Python 3.9+ · Sprint 1.1 (Cost Math)</span><span class="code-file">answer_1_1.py</span></div>
+      <pre>def estimate_cost_usd(
+    in_tok: int, out_tok: int, in_per_m: float, out_per_m: float
+) -&gt; float:
+    return (in_tok / 1_000_000) * in_per_m + (out_tok / 1_000_000) * out_per_m</pre>
+    </div>
+  </div>
+
+  <div class="dual-code">
+    <div class="code-card ts">
+      <div class="code-head"><span>TypeScript · Sprint 1.2 (TriageResult) + Sprint 1.3 (count_words)</span><span class="code-file">answer_1_2_3.ts</span></div>
+      <pre>import fs from "node:fs";
+import path from "node:path";
+import { z } from "zod";
+
+export const TriageResultSchema = z.object({
+  needsSearch: z.boolean(),
+  reason: z.string().min(3),
+  keywords: z.array(z.string()).min(1).max(4),
+});
+
+export function countWordsSafe(notesDir: string, filename: string): string {
+  const root = path.resolve(notesDir);
+  const target = path.resolve(root, filename);
+  if (!target.startsWith(root + path.sep)) return "ERROR: blocked path.";
+  if (!fs.existsSync(target)) return "ERROR: file not found.";
+  const words = fs.readFileSync(target, "utf8").trim().split(/\s+/).filter(Boolean);
+  return String(words.length);
+}
+
+// Safe tool argument parsing inside askWithTools:
+let args: Record&lt;string, unknown&gt; = {};
+try {
+  args = JSON.parse(tc.function.arguments || "{}");
+} catch (err) {
+  messages.push({ role: "tool", tool_call_id: tc.id, content: `Bad args: ${err}` });
+  continue;
+}</pre>
+    </div>
+
+    <div class="code-card py">
+      <div class="code-head"><span>Python 3.9+ · Sprint 1.2 (TriageResult) + Sprint 1.3 (count_words)</span><span class="code-file">answer_1_2_3.py</span></div>
+      <pre>import json
+from pathlib import Path
+from typing import List
+from pydantic import BaseModel, Field
+
+
+class TriageResult(BaseModel):
+    needs_search: bool
+    reason: str = Field(min_length=3)
+    keywords: List[str] = Field(min_length=1, max_length=4)
+
+
+def count_words_safe(notes_dir: str, filename: str) -&gt; str:
+    root = Path(notes_dir).resolve()
+    target = (root / filename).resolve()
+    if root not in target.parents:
+        return "ERROR: blocked path."
+    if not target.is_file():
+        return "ERROR: file not found."
+    return str(len(target.read_text(encoding="utf-8").split()))
+
+# Inside ask_with_tools loop:
+# try:
+#     args = json.loads(tc["function"].get("arguments") or "{}")
+# except json.JSONDecodeError as err:
+#     messages.append({"role": "tool", "tool_call_id": tc["id"], "content": f"Bad args: {err}"})
+#     continue</pre>
+    </div>
+  </div>
+
+  <h2 class="sec-title"><span class="sec-num">B.2</span> Phase 2 Solutions (Sprints 2.1 – 2.3)</h2>
+  <div class="dual-code">
+    <div class="code-card ts">
+      <div class="code-head"><span>TypeScript · Tagged Chunk, Vector Search &amp; Citation Check</span><span class="code-file">answer_2.ts</span></div>
+      <pre>// Sprint 2.1: prefix every chunk with its filename
+export function tagChunk(file: string, chunk: string): string {
+  return `[File: ${file}]\n${chunk}`;
+}
+
+// Sprint 2.2: pure cosine vector search
+export function vectorSearch(rows: { id: number; embedding_json: string; content: string }[], qVec: number[], topK = 5) {
+  return rows
+    .map((r) =&gt; ({ ...r, score: cosineSimilarity(qVec, JSON.parse(r.embedding_json)) }))
+    .sort((a, b) =&gt; b.score - a.score)
+    .slice(0, topK);
+}
+
+// Sprint 2.3: verify every [file#idx] tag came from retrieved hits
+export function verifyCitations(answer: string, allowed: string[]) {
+  const found = [...answer.matchAll(/\[([^\]]+#\d+)\]/g)].map((m) =&gt; m[1]);
+  const set = new Set(allowed);
+  const bad = found.filter((tag) =&gt; !set.has(tag));
+  return { found, bad, valid: found.length &gt; 0 &amp;&amp; bad.length === 0 };
+}</pre>
+    </div>
+
+    <div class="code-card py">
+      <div class="code-head"><span>Python 3.9+ · Tagged Chunk, Vector Search &amp; Citation Check</span><span class="code-file">answer_2.py</span></div>
+      <pre>import json
+import re
+from typing import Any, Dict, List
+
+
+def tag_chunk(filename: str, chunk: str) -&gt; str:
+    return f"[File: {filename}]\n{chunk}"
+
+
+def vector_search(rows: List[Dict[str, Any]], q_vec: List[float], top_k: int = 5):
+    scored = []
+    for r in rows:
+        score = cosine_similarity(q_vec, json.loads(r["embedding_json"]))
+        scored.append({**r, "score": score})
+    return sorted(scored, key=lambda item: item["score"], reverse=True)[:top_k]
+
+
+def verify_citations(answer: str, allowed: List[str]) -&gt; Dict[str, Any]:
+    found = re.findall(r"\[([^\]]+#\d+)\]", answer)
+    allowed_set = set(allowed)
+    bad = [tag for tag in found if tag not in allowed_set]
+    return {"found": found, "bad": bad, "valid": len(found) &gt; 0 and not bad}</pre>
+    </div>
+  </div>
+
+  <h2 class="sec-title"><span class="sec-num">B.3</span> Phase 3 Solutions (Sprints 3.1 – 3.3)</h2>
+  <div class="dual-code">
+    <div class="code-card ts">
+      <div class="code-head"><span>TypeScript · Canonical Sig, Clear Session &amp; save_memory MCP</span><span class="code-file">answer_3.ts</span></div>
+      <pre>// Sprint 3.1: canonical key-sorted signature
+export function canonicalSig(name: string, args: Record&lt;string, unknown&gt;): string {
+  const sorted = Object.keys(args).sort().reduce&lt;Record&lt;string, unknown&gt;&gt;((acc, k) =&gt; {
+    acc[k] = args[k]; return acc;
+  }, {});
+  return `${name}:${JSON.stringify(sorted)}`;
+}
+
+// Sprint 3.2: ON DELETE CASCADE removes matching messages automatically
+function clearSession(db: any, sessionId: string) {
+  db.exec("PRAGMA foreign_keys = ON;");
+  db.prepare("DELETE FROM sessions WHERE id = ?").run(sessionId);
+}
+
+// Sprint 3.3: handle save_memory or unknown tool in MCP
+// else if (method === "tools/call" &amp;&amp; params?.name === "save_memory") {
+//   mem.saveFact(String(params.arguments.key), String(params.arguments.value));
+//   send({ jsonrpc: "2.0", id, result: { content: [{ type: "text", text: "Saved." }] } });
+// } else if (method === "tools/call") {
+//   send({ jsonrpc: "2.0", id, error: { code: -32602, message: "Unknown tool" } });
+// }</pre>
+    </div>
+
+    <div class="code-card py">
+      <div class="code-head"><span>Python 3.9+ · Canonical Sig, Clear Session &amp; save_memory MCP</span><span class="code-file">answer_3.py</span></div>
+      <pre>import json
+from typing import Any, Dict
+
+
+def canonical_sig(name: str, args: Dict[str, Any]) -&gt; str:
+    return f"{name}:{json.dumps(args, sort_keys=True)}"
+
+
+def clear_session(conn, session_id: str) -&gt; None:
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
+    conn.commit()
+
+
+# Sprint 3.3 inside mcp_server.py:
+# elif method == "tools/call" and params.get("name") == "save_memory":
+#     a = params.get("arguments") or {}
+#     mem.save_fact(str(a["key"]), str(a["value"]))
+#     send({"jsonrpc": "2.0", "id": req_id, "result": {"content": [{"type": "text", "text": "Saved."}]}})
+# elif method == "tools/call":
+#     send({"jsonrpc": "2.0", "id": req_id, "error": {"code": -32602, "message": "Unknown tool"}})</pre>
+    </div>
+  </div>
+
+  <h2 class="sec-title"><span class="sec-num">B.4</span> Phase 4 &amp; Phase 5 Solutions (Sprints 4.1 – 5.2)</h2>
+  <div class="dual-code">
+    <div class="code-card ts">
+      <div class="code-head"><span>TypeScript · Trap Refusal, Citation Chips &amp; Search Mode</span><span class="code-file">answer_4_5.ts</span></div>
+      <pre>// Sprint 4.2: cheap deterministic trap check before calling an LLM judge
+export function refusedCorrectly(answer: string): boolean {
+  const low = answer.toLowerCase();
+  return low.includes("do not know") || low.includes("not in your notes");
+}
+
+// Sprint 5.1: pull unique [file#idx] labels to render clickable chips in React
+export function extractChipIds(answer: string): string[] {
+  const tags = [...answer.matchAll(/\[([^\]]+#\d+)\]/g)].map((m) =&gt; m[1]);
+  return [...new Set(tags)];
+}
+
+// Sprint 5.2: toggle vector / fts / hybrid for benchmark comparisons
+export type SearchMode = "vector" | "fts" | "hybrid";
+// When mode === "vector", skip ftsRanked.
+// When mode === "fts", skip vecRanked.
+// When mode === "hybrid", merge both with RRF.</pre>
+    </div>
+
+    <div class="code-card py">
+      <div class="code-head"><span>Python 3.9+ · Trap Refusal, Trace Query &amp; Mode Flag</span><span class="code-file">answer_4_5.py</span></div>
+      <pre>import re
+from typing import List
+
+
+# Sprint 4.1: SQL summary for last 20 requests
+STATS_SQL = """
+SELECT ROUND(AVG(latency_ms), 1) AS avg_ms,
+       ROUND(SUM(cost_usd), 5) AS total_usd
+FROM (SELECT latency_ms, cost_usd FROM traces ORDER BY id DESC LIMIT 20);
+"""
+
+
+# Sprint 4.2: deterministic trap refusal check
+def refused_correctly(answer: str) -&gt; bool:
+    low = answer.lower()
+    return "do not know" in low or "not in your notes" in low
+
+
+# Sprint 5.1: unique citation chip IDs
+def extract_chip_ids(answer: str) -&gt; List[str]:
+    return list(dict.fromkeys(re.findall(r"\[([^\]]+#\d+)\]", answer)))</pre>
+    </div>
+  </div>
+</section>

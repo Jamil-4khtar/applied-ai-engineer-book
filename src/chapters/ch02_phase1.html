@@ -1,0 +1,547 @@
+<!-- CHAPTER 2: PHASE 1 — LLM FOUNDATIONS -->
+<section id="ch02_phase1" class="chapter" data-running-left="Chapter 2 · Phase 1" data-running-right="LLM Foundations">
+  <div class="chapter-header">
+    <p class="chapter-eyebrow">Chapter 2 · Phase 1</p>
+    <h1 class="chapter-title">LLM Foundations: Tokens, Structured Outputs &amp; Tool Loops</h1>
+    <p class="chapter-lead">
+      Strip away the hype. An LLM API is a stateless HTTP endpoint that predicts text one token at a time. In this chapter you talk to it with raw HTTP, force strict JSON replies, and build <strong>Copilot v1</strong> with a real tool-calling loop.
+    </p>
+    <div class="chapter-meta">
+      <span class="badge badge-accent">3 Sprints · 4–6 Hours</span>
+      <span class="badge">Copilot v1</span>
+      <span class="badge badge-warn">Raw HTTP Only</span>
+    </div>
+  </div>
+
+  <!-- SPRINT 1.1 -->
+  <div id="ch02_s1" class="sprint-banner">
+    <div class="sprint-banner-top">
+      <span>Sprint 1.1</span>
+      <span>60–90 Min · 20-Min Theory Cap</span>
+    </div>
+    <h2>Tokens, Cost Math &amp; Your First Raw Chat Call</h2>
+    <p>Send a plain POST request with zero AI SDKs and read real token usage numbers.</p>
+  </div>
+
+  <div class="callout primer">
+    <p class="callout-title">Gentle Primer · Tokens &amp; Stateless Calls</p>
+    <p>
+      AI models do not read letters or full words. They split text into <strong>tokens</strong> (small chunks, roughly 4 characters or ¾ of an English word). Both the text you send (<em>input tokens</em>) and the text the model writes back (<em>output tokens</em>) count toward your bill and context limit (the model's working memory size).
+    </p>
+    <p>
+      <strong>Critical mental model:</strong> LLM APIs are <strong>stateless</strong>. The model forgets everything the instant the HTTP response finishes. To make a multi-turn chat feel like it "remembers," <em>your backend</em> must store the old messages and resend the whole <code>messages</code> array on every new request.
+    </p>
+  </div>
+
+  <figure class="diagram">
+    <svg viewBox="0 0 680 120" role="img" aria-label="How text splits into tokens and how stateless messages work">
+      <rect x="8" y="8" width="664" height="104" rx="6" fill="#fffdf9" stroke="#d9d4c9" />
+      <text x="24" y="30" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#0f5f5e" letter-spacing="0.08em">ROUGH TOKENIZATION (1 TOKEN ≈ 4 CHARS IN ENGLISH)</text>
+
+      <rect x="24" y="46" width="62" height="28" rx="4" fill="#edf4f9" stroke="#1f5476" />
+      <text x="55" y="64" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#1e2426">Un</text>
+      <rect x="92" y="46" width="90" height="28" rx="4" fill="#ecf5f4" stroke="#0f5f5e" />
+      <text x="137" y="64" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#1e2426">happi</text>
+      <rect x="188" y="46" width="68" height="28" rx="4" fill="#fcf3eb" stroke="#8f4717" />
+      <text x="222" y="64" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#1e2426">ness</text>
+
+      <text x="284" y="64" font-family="system-ui, sans-serif" font-size="11" fill="#5d686b">1 word → 3 tokens (example)</text>
+
+      <line x1="450" y1="22" x2="450" y2="98" stroke="#d9d4c9" stroke-dasharray="3,3" />
+      <text x="470" y="30" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#8f4717">KEY COST FORMULA</text>
+      <text x="470" y="54" font-family="ui-monospace, monospace" font-size="10.5" fill="#1e2426">cost = (in_tok / 1e6) * P_in</text>
+      <text x="470" y="72" font-family="ui-monospace, monospace" font-size="10.5" fill="#1e2426">     + (out_tok / 1e6) * P_out</text>
+      <text x="470" y="92" font-family="system-ui, sans-serif" font-size="9.5" fill="#5d686b">Output tokens cost 3–5× more than input.</text>
+    </svg>
+    <figcaption><strong>Figure 2.1.</strong> Prices are quoted per 1 million tokens. Always inspect <code>usage</code> in the API reply.</figcaption>
+  </figure>
+
+  <p>
+    Every OpenAI-compatible provider uses the same endpoint: <code>POST {AI_BASE_URL}/chat/completions</code>. The <code>messages</code> array uses three basic roles: <code>system</code> (instructions), <code>user</code> (the question), and <code>assistant</code> (past AI replies).
+  </p>
+
+  <div class="dual-code">
+    <div class="code-card ts">
+      <div class="code-head"><span>TypeScript · Raw Chat Client (zero AI SDKs)</span><span class="code-file">llmClient.ts</span></div>
+      <pre>export type Msg = {
+  role: "system" | "user" | "assistant" | "tool";
+  content: string | null;
+  tool_calls?: ToolCall[];
+  tool_call_id?: string;
+};
+export type ToolCall = {
+  id: string;
+  type: "function";
+  function: { name: string; arguments: string };
+};
+
+export async function rawChat(body: Record&lt;string, unknown&gt;) {
+  const base = process.env.AI_BASE_URL ?? "http://localhost:11434/v1";
+  const key = process.env.AI_API_KEY ?? "";
+  const model = process.env.AI_CHAT_MODEL ?? "gpt-4o-mini";
+
+  const res = await fetch(`${base}/chat/completions`, {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${key}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ model, ...body }),
+  });
+  if (!res.ok) {
+    throw new Error(`LLM HTTP ${res.status}: ${await res.text()}`);
+  }
+  return res.json();
+}</pre>
+    </div>
+
+    <div class="code-card py">
+      <div class="code-head"><span>Python 3.9+ · Raw Chat Client (built-in urllib)</span><span class="code-file">llm_client.py</span></div>
+      <pre>import json
+import os
+import urllib.error
+import urllib.request
+from typing import Any, Dict
+
+
+def raw_chat(payload: Dict[str, Any]) -&gt; Dict[str, Any]:
+    base = os.getenv("AI_BASE_URL", "http://localhost:11434/v1")
+    key = os.getenv("AI_API_KEY", "")
+    model = os.getenv("AI_CHAT_MODEL", "gpt-4o-mini")
+
+    body = {"model": model, **payload}
+    data = json.dumps(body).encode("utf-8")
+    req = urllib.request.Request(
+        url=f"{base}/chat/completions",
+        data=data,
+        headers={
+            "Authorization": f"Bearer {key}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=45) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as err:
+        detail = err.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"LLM HTTP {err.code}: {detail}") from err</pre>
+    </div>
+  </div>
+
+  <div class="callout warn">
+    <p class="callout-title">Watch Out · Never Leak Your API Key</p>
+    <p>
+      Never call <code>rawChat</code> from React browser code. Browser users can open DevTools and copy your key in five seconds. Always keep <code>AI_API_KEY</code> inside your server <code>.env</code> file (and list <code>.env</code> in <code>.gitignore</code>).
+    </p>
+  </div>
+
+  <div class="sprint-task">
+    <div class="sprint-task-head">
+      <span class="sprint-task-title">Stop &amp; Code · Sprint 1.1 Exercise</span>
+      <span class="sprint-task-tag">Autocomplete OFF</span>
+    </div>
+    <ul class="checklist">
+      <li><span class="chk-box"></span><span>Load <code>.env</code> (Node: <code>npx tsx --env-file=.env</code>; Python: <code>from dotenv import load_dotenv; load_dotenv()</code>).</span></li>
+      <li><span class="chk-box"></span><span>Call <code>rawChat</code> / <code>raw_chat</code> with one user question and print <code>choices[0].message.content</code> AND <code>usage</code>.</span></li>
+      <li><span class="chk-box"></span><span>Write a helper <code>estimateCostUsd(inTokens, outTokens, inPerM, outPerM)</code> and test it with your provider's pricing.</span></li>
+      <li><span class="chk-box"></span><span>Send a two-turn chat where you tell the model a secret word in turn 1, then ask for it in turn 2 — once <em>with</em> history and once <em>without</em>.</span></li>
+    </ul>
+  </div>
+
+  <div class="tutor-box">
+    <p class="tutor-box-label">Rule 03 · Socratic Tutor Prompt</p>
+    <p>"My raw /chat/completions call returned HTTP 401 or 404. Do not tell me the exact fix yet. Ask me one question at a time to check my base URL, trailing /v1, model name, and Authorization header. Status: [paste error]"</p>
+  </div>
+
+  <div class="hint-strip">
+    <div class="hint-label">Hint (flip page to read)</div>
+    <div class="hint-flipped">Check that AI_BASE_URL ends with /v1 (no trailing slash). The reply text lives at data["choices"][0]["message"]["content"]. Usage lives at data.get("usage", {}).</div>
+  </div>
+
+  <!-- SPRINT 1.2 -->
+  <div id="ch02_s2" class="sprint-banner">
+    <div class="sprint-banner-top">
+      <span>Sprint 1.2</span>
+      <span>60–90 Min · 20-Min Theory Cap</span>
+    </div>
+    <h2>Structured JSON Outputs &amp; Safe Parsing</h2>
+    <p>Stop relying on messy paragraphs. Return validated, typed JSON every single time.</p>
+  </div>
+
+  <p>
+    If your frontend wants to display a short summary, a confidence label, and a list of suggested follow-up questions, raw text breaks your UI. You need <strong>structured outputs</strong>: asking the model for strict JSON, then checking it with Zod or Pydantic before trusting it.
+  </p>
+  <p>
+    Even when you pass <code>response_format: { type: "json_object" }</code>, some models still wrap JSON inside markdown backticks (<code>```json ... ```</code>) or drop a required field. Always strip fences, parse inside <code>try/catch</code>, validate with your schema, and retry once with the error message if needed.
+  </p>
+
+  <div class="dual-code">
+    <div class="code-card ts">
+      <div class="code-head"><span>TypeScript · Structured Output + Retry Once</span><span class="code-file">structured.ts</span></div>
+      <pre>import { z } from "zod";
+import { rawChat, Msg } from "./llmClient";
+
+export const StudyCardSchema = z.object({
+  summary: z.string().min(10),
+  difficulty: z.enum(["beginner", "intermediate", "advanced"]),
+  keyTerms: z.array(z.string()).min(1).max(5),
+});
+export type StudyCard = z.infer&lt;typeof StudyCardSchema&gt;;
+
+function stripFences(text: string): string {
+  return text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+}
+
+export async function generateStudyCard(note: string): Promise&lt;StudyCard&gt; {
+  const messages: Msg[] = [
+    {
+      role: "system",
+      content: "Return ONLY JSON with keys: summary (string), "
+        + "difficulty (beginner|intermediate|advanced), keyTerms (string[]).",
+    },
+    { role: "user", content: note },
+  ];
+  for (let attempt = 0; attempt &lt; 2; attempt++) {
+    const res = await rawChat({
+      messages,
+      temperature: 0,
+      response_format: { type: "json_object" },
+    });
+    const raw: string = res.choices?.[0]?.message?.content ?? "";
+    try {
+      const parsed = StudyCardSchema.safeParse(JSON.parse(stripFences(raw)));
+      if (parsed.success) return parsed.data;
+      messages.push({ role: "assistant", content: raw });
+      messages.push({
+        role: "user",
+        content: `Invalid JSON shape: ${JSON.stringify(parsed.error.issues)}. Fix it.`,
+      });
+    } catch (err) {
+      messages.push({ role: "assistant", content: raw });
+      messages.push({ role: "user", content: `Bad JSON syntax: ${err}. Return valid JSON.` });
+    }
+  }
+  throw new Error("Model failed to return a valid StudyCard twice.");
+}</pre>
+    </div>
+
+    <div class="code-card py">
+      <div class="code-head"><span>Python 3.9+ · Structured Output + Retry Once</span><span class="code-file">structured.py</span></div>
+      <pre>import json
+import re
+from typing import Any, Dict, List, Literal
+from pydantic import BaseModel, Field, ValidationError
+from llm_client import raw_chat
+
+
+class StudyCard(BaseModel):
+    summary: str = Field(min_length=10)
+    difficulty: Literal["beginner", "intermediate", "advanced"]
+    key_terms: List[str] = Field(min_length=1, max_length=5)
+
+
+def strip_fences(text: str) -&gt; str:
+    cleaned = text.strip()
+    cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.I)
+    return re.sub(r"\s*```$", "", cleaned)
+
+
+def generate_study_card(note: str) -&gt; StudyCard:
+    messages: List[Dict[str, Any]] = [
+        {
+            "role": "system",
+            "content": (
+                "Return ONLY JSON with keys: summary (str), "
+                "difficulty (beginner|intermediate|advanced), "
+                "key_terms (list of 1-5 strings)."
+            ),
+        },
+        {"role": "user", "content": note},
+    ]
+    for _ in range(2):
+        res = raw_chat({
+            "messages": messages,
+            "temperature": 0,
+            "response_format": {"type": "json_object"},
+        })
+        raw = res["choices"][0]["message"]["content"] or ""
+        try:
+            data = json.loads(strip_fences(raw))
+            return StudyCard.model_validate(data)
+        except (json.JSONDecodeError, ValidationError) as err:
+            messages.append({"role": "assistant", "content": raw})
+            messages.append({
+                "role": "user",
+                "content": f"Fix this JSON error: {err}. Return ONLY JSON.",
+            })
+    raise RuntimeError("Model failed to return a valid StudyCard twice.")</pre>
+    </div>
+  </div>
+
+  <p>
+    Notice <code>temperature: 0</code>. <strong>Temperature</strong> controls how random the model's word picks are. Near <code>0</code> gives steady, repeatable outputs (best for JSON, tools, and graders). Higher values like <code>0.8</code> give more creative wording.
+  </p>
+
+  <div class="sprint-task">
+    <div class="sprint-task-head">
+      <span class="sprint-task-title">Stop &amp; Code · Sprint 1.2 Exercise</span>
+      <span class="sprint-task-tag">Autocomplete OFF</span>
+    </div>
+    <ul class="checklist">
+      <li><span class="chk-box"></span><span>Run <code>generateStudyCard</code> on one of your Markdown notes and confirm it returns a checked object.</span></li>
+      <li><span class="chk-box"></span><span>Add a new schema <code>TriageResult</code> with: <code>needsSearch</code> (boolean), <code>reason</code> (string), and <code>keywords</code> (array of 1–4 strings).</span></li>
+      <li><span class="chk-box"></span><span>Test your retry logic by deliberately feeding a broken JSON string with backticks into <code>stripFences</code> + validator.</span></li>
+    </ul>
+  </div>
+
+  <div class="tutor-box">
+    <p class="tutor-box-label">Rule 03 · Socratic Tutor Prompt</p>
+    <p>"Why does retry-once feed the exact Zod/Pydantic error message back into the messages list instead of just calling the API again with the same prompt? Quiz me first instead of telling me."</p>
+  </div>
+
+  <div class="hint-strip">
+    <div class="hint-label">Hint (flip page to read)</div>
+    <div class="hint-flipped">Use z.boolean() in Zod and bool in Pydantic. Test stripFences on "```json\n{\"a\":1}\n```" with temperature: 0.</div>
+  </div>
+
+  <!-- SPRINT 1.3 -->
+  <div id="ch02_s3" class="sprint-banner">
+    <div class="sprint-banner-top">
+      <span>Sprint 1.3 · Copilot v1</span>
+      <span>120–150 Min · 20-Min Theory Cap</span>
+    </div>
+    <h2>The Raw Tool-Calling Loop</h2>
+    <p>Let the AI ask your backend to list and read local notes, then finish the answer itself.</p>
+  </div>
+
+  <div class="callout primer">
+    <p class="callout-title">Gentle Primer · Models Cannot Run Code</p>
+    <p>
+      Many beginners think an AI model "opens files" or "queries a database." It does not. It only outputs text! When you send a list of <strong>tools</strong> (JSON descriptions of functions your server owns), the model can reply with a structured request saying: <em>"Please run <code>read_note</code> with <code>filename: 'sql.md'</code>."</em>
+    </p>
+    <p>
+      <strong>Your backend</strong> runs that function, appends the result as a <code>role: "tool"</code> message matching the exact <code>tool_call_id</code>, and sends the conversation back to the model. That <code>for</code> loop is the heart of every AI agent.
+    </p>
+  </div>
+
+  <figure class="diagram">
+    <svg viewBox="0 0 680 180" role="img" aria-label="Sequence diagram of the raw tool-calling loop">
+      <rect x="8" y="8" width="664" height="164" rx="6" fill="#fffdf9" stroke="#d9d4c9" />
+      <!-- Actors -->
+      <rect x="36" y="22" width="110" height="28" rx="4" fill="#edf4f9" stroke="#1f5476" />
+      <text x="91" y="40" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#1f5476">Your Backend</text>
+      <line x1="91" y1="50" x2="91" y2="156" stroke="#b6afa0" stroke-dasharray="4,3" />
+
+      <rect x="285" y="22" width="110" height="28" rx="4" fill="#ecf5f4" stroke="#0f5f5e" />
+      <text x="340" y="40" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#0f5f5e">LLM API</text>
+      <line x1="340" y1="50" x2="340" y2="156" stroke="#b6afa0" stroke-dasharray="4,3" />
+
+      <rect x="530" y="22" width="114" height="28" rx="4" fill="#fcf3eb" stroke="#8f4717" />
+      <text x="587" y="40" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#8f4717">notes/ Folder</text>
+      <line x1="587" y1="50" x2="587" y2="156" stroke="#b6afa0" stroke-dasharray="4,3" />
+
+      <!-- Step 1 -->
+      <line x1="91" y1="70" x2="334" y2="70" stroke="#1f5476" stroke-width="1.5" />
+      <polygon points="334,70 327,66 327,74" fill="#1f5476" />
+      <text x="212" y="65" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#1e2426">1. messages + tools schema</text>
+
+      <!-- Step 2 -->
+      <line x1="340" y1="92" x2="97" y2="92" stroke="#0f5f5e" stroke-width="1.5" />
+      <polygon points="97,92 104,88 104,96" fill="#0f5f5e" />
+      <text x="218" y="87" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9" fill="#0f5f5e">2. tool_calls: read_note("sql.md")</text>
+
+      <!-- Step 3 -->
+      <line x1="91" y1="114" x2="581" y2="114" stroke="#8f4717" stroke-width="1.5" />
+      <polygon points="581,114 574,110 574,118" fill="#8f4717" />
+      <text x="415" y="109" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#8f4717">3. Backend checks safe path &amp; reads file</text>
+
+      <!-- Step 4 -->
+      <line x1="91" y1="136" x2="334" y2="136" stroke="#1f5f5e" stroke-width="1.5" />
+      <polygon points="334,136 327,132 327,140" fill="#1f5f5e" />
+      <text x="212" y="131" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#1e2426">4. Append role:"tool" + call LLM again</text>
+
+      <!-- Step 5 -->
+      <line x1="340" y1="154" x2="97" y2="154" stroke="#0f5f5e" stroke-width="1.5" />
+      <polygon points="97,154 104,150 104,158" fill="#0f5f5e" />
+      <text x="218" y="149" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" font-weight="700" fill="#0f5f5e">5. Final plain answer (no tool_calls)</text>
+    </svg>
+    <figcaption><strong>Figure 2.2.</strong> No magic! Your code decides when the loop runs, enforces safety checks, and stops at <code>maxSteps</code>.</figcaption>
+  </figure>
+
+  <div class="callout warn">
+    <p class="callout-title">Security Primer · Path Traversal</p>
+    <p>
+      Never pass a filename straight from an AI into <code>readFile</code>. A tricked model could ask for <code>../../.env</code> and leak your API key! Resolve the full path and verify it still starts with your <code>notes/</code> folder path before reading.
+    </p>
+  </div>
+
+  <div class="dual-code">
+    <div class="code-card ts">
+      <div class="code-head"><span>TypeScript · Raw Tool Loop (Copilot v1)</span><span class="code-file">toolLoop.ts</span></div>
+      <pre>import fs from "node:fs";
+import path from "node:path";
+import { rawChat, Msg } from "./llmClient";
+
+const NOTES_DIR = path.resolve("notes");
+
+const TOOLS = [
+  {
+    type: "function",
+    function: {
+      name: "list_notes",
+      description: "List Markdown note filenames inside notes/",
+      parameters: { type: "object", properties: {} },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "read_note",
+      description: "Read one Markdown note file by name",
+      parameters: {
+        type: "object",
+        properties: { filename: { type: "string" } },
+        required: ["filename"],
+      },
+    },
+  },
+];
+
+function runTool(name: string, args: Record&lt;string, unknown&gt;): string {
+  if (name === "list_notes") {
+    return JSON.stringify(fs.readdirSync(NOTES_DIR).filter((f) =&gt; f.endsWith(".md")));
+  }
+  if (name === "read_note") {
+    const file = String(args.filename ?? "");
+    const target = path.resolve(NOTES_DIR, file);
+    if (!target.startsWith(NOTES_DIR + path.sep)) {
+      return "ERROR: Access outside notes/ is blocked.";
+    }
+    if (!fs.existsSync(target)) return `ERROR: File not found: ${file}`;
+    return fs.readFileSync(target, "utf8").slice(0, 6000);
+  }
+  return `ERROR: Unknown tool ${name}`;
+}
+
+export async function askWithTools(question: string, maxSteps = 5): Promise&lt;string&gt; {
+  const messages: Msg[] = [
+    { role: "system", content: "Answer using only the user's notes via tools." },
+    { role: "user", content: question },
+  ];
+  for (let step = 0; step &lt; maxSteps; step++) {
+    const res = await rawChat({ messages, tools: TOOLS, tool_choice: "auto" });
+    const msg: Msg = res.choices[0].message;
+    messages.push(msg);
+    if (!msg.tool_calls || msg.tool_calls.length === 0) {
+      return msg.content ?? "(empty answer)";
+    }
+    for (const tc of msg.tool_calls) {
+      const args = JSON.parse(tc.function.arguments || "{}");
+      const out = runTool(tc.function.name, args);
+      messages.push({ role: "tool", tool_call_id: tc.id, content: out });
+    }
+  }
+  return "Stopped: reached max tool steps.";
+}</pre>
+    </div>
+
+    <div class="code-card py">
+      <div class="code-head"><span>Python 3.9+ · Raw Tool Loop (Copilot v1)</span><span class="code-file">tool_loop.py</span></div>
+      <pre>import json
+from pathlib import Path
+from typing import Any, Dict, List
+from llm_client import raw_chat
+
+NOTES_DIR = Path("notes").resolve()
+
+TOOLS: List[Dict[str, Any]] = [
+    {
+        "type": "function",
+        "function": {
+            "name": "list_notes",
+            "description": "List Markdown note filenames inside notes/",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "read_note",
+            "description": "Read one Markdown note file by name",
+            "parameters": {
+                "type": "object",
+                "properties": {"filename": {"type": "string"}},
+                "required": ["filename"],
+            },
+        },
+    },
+]
+
+
+def run_tool(name: str, args: Dict[str, Any]) -&gt; str:
+    if name == "list_notes":
+        return json.dumps(sorted(p.name for p in NOTES_DIR.glob("*.md")))
+    if name == "read_note":
+        filename = str(args.get("filename", ""))
+        target = (NOTES_DIR / filename).resolve()
+        if NOTES_DIR not in target.parents:
+            return "ERROR: Access outside notes/ is blocked."
+        if not target.is_file():
+            return f"ERROR: File not found: {filename}"
+        return target.read_text(encoding="utf-8")[:6000]
+    return f"ERROR: Unknown tool {name}"
+
+
+def ask_with_tools(question: str, max_steps: int = 5) -&gt; str:
+    messages: List[Dict[str, Any]] = [
+        {"role": "system", "content": "Answer using only the user's notes via tools."},
+        {"role": "user", "content": question},
+    ]
+    for _ in range(max_steps):
+        res = raw_chat({"messages": messages, "tools": TOOLS, "tool_choice": "auto"})
+        msg = res["choices"][0]["message"]
+        messages.append(msg)
+        calls = msg.get("tool_calls") or []
+        if not calls:
+            return msg.get("content") or "(empty answer)"
+        for tc in calls:
+            args = json.loads(tc["function"].get("arguments") or "{}")
+            out = run_tool(tc["function"]["name"], args)
+            messages.append({"role": "tool", "tool_call_id": tc["id"], "content": out})
+    return "Stopped: reached max tool steps."</pre>
+    </div>
+  </div>
+
+  <div class="sprint-task">
+    <div class="sprint-task-head">
+      <span class="sprint-task-title">Stop &amp; Code · Sprint 1.3 Exercise</span>
+      <span class="sprint-task-tag">Autocomplete OFF</span>
+    </div>
+    <ul class="checklist">
+      <li><span class="chk-box"></span><span>Run <code>askWithTools</code> / <code>ask_with_tools</code> and log each tool call name and argument.</span></li>
+      <li><span class="chk-box"></span><span>Add a third tool: <code>count_words</code> (takes <code>filename</code>, checks the safe path, returns the word count).</span></li>
+      <li><span class="chk-box"></span><span>Try calling <code>runTool("read_note", { filename: "../.env" })</code> directly and confirm it is blocked!</span></li>
+      <li><span class="chk-box"></span><span>Wrap <code>JSON.parse</code> / <code>json.loads</code> on <code>tc.function.arguments</code> in <code>try/catch</code> so bad tool JSON sends an error string back to the model instead of crashing.</span></li>
+    </ul>
+  </div>
+
+  <div class="tutor-box">
+    <p class="tutor-box-label">Rule 03 · Socratic Tutor Prompt</p>
+    <p>"In my tool-calling loop, the LLM returns a 400 error on the second turn complaining about tool_call_id. Do not rewrite my loop. Ask me one question at a time about what I pushed onto messages after the first LLM reply."</p>
+  </div>
+
+  <div class="hint-strip">
+    <div class="hint-label">Hint (flip page to read)</div>
+    <div class="hint-flipped">Always push the assistant message containing tool_calls BEFORE pushing each role:"tool" reply, and copy tc.id into tool_call_id verbatim.</div>
+  </div>
+
+  <div class="exit-box">
+    <p class="exit-box-title">Phase 1 Exit Check (Ready for Phase 2?)</p>
+    <ul class="checklist">
+      <li><span class="chk-box"></span><span>I can estimate token cost and explain why LLMs forget past turns unless I resend <code>messages</code>.</span></li>
+      <li><span class="chk-box"></span><span>My Copilot v1 returns validated JSON and calls local note tools safely with a <code>maxSteps</code> cap.</span></li>
+      <li><span class="chk-box"></span><span>I know why <code>../.env</code> must be blocked before reading any file requested by a model.</span></li>
+    </ul>
+  </div>
+</section>

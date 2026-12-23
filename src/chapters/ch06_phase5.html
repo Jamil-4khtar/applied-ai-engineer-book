@@ -1,0 +1,325 @@
+<!-- CHAPTER 6: PHASE 5 — CAPSTONE PROJECT -->
+<section id="ch06_phase5" class="chapter" data-running-left="Chapter 6 · Phase 5" data-running-right="Capstone Project">
+  <div class="chapter-header">
+    <p class="chapter-eyebrow">Chapter 6 · Phase 5</p>
+    <h1 class="chapter-title">Capstone Project: Ship Your Full-Stack AI Product</h1>
+    <p class="chapter-lead">
+      You have built every backend piece by hand. Now you connect a clean React interface, publish real eval benchmark numbers (no fake claims!), and run a real security and launch checklist to ship <strong>Copilot v5</strong>.
+    </p>
+    <div class="chapter-meta">
+      <span class="badge badge-accent">3 Sprints · 5–8 Hours</span>
+      <span class="badge">React + FastAPI / Node</span>
+      <span class="badge">Copilot v5</span>
+    </div>
+  </div>
+
+  <figure class="diagram">
+    <svg viewBox="0 0 680 164" role="img" aria-label="Full-stack production architecture for Copilot v5">
+      <rect x="8" y="8" width="664" height="148" rx="6" fill="#fffdf9" stroke="#d9d4c9" />
+      <text x="24" y="29" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#0f5f5e" letter-spacing="0.08em">COPILOT v5 · FULL-STACK PRODUCTION ARCHITECTURE</text>
+
+      <!-- Browser -->
+      <rect x="24" y="54" width="132" height="72" rx="4" fill="#edf4f9" stroke="#1f5476" stroke-width="1.3" />
+      <text x="90" y="76" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#1f5476">React Frontend</text>
+      <text x="90" y="93" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#3f4a4d">POST /ask/stream</text>
+      <text x="90" y="106" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#3f4a4d">Citation pills +</text>
+      <text x="90" y="118" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#3f4a4d">Public Eval tab</text>
+
+      <line x1="156" y1="84" x2="188" y2="84" stroke="#5d686b" stroke-width="1.5" />
+      <polygon points="188,84 181,80 181,88" fill="#5d686b" />
+      <line x1="188" y1="98" x2="156" y2="98" stroke="#0f5f5e" stroke-width="1.5" stroke-dasharray="3,2" />
+      <polygon points="156,98 163,94 163,102" fill="#0f5f5e" />
+
+      <!-- API Server -->
+      <rect x="190" y="42" width="218" height="96" rx="4" fill="#ecf5f4" stroke="#0f5f5e" stroke-width="1.4" />
+      <text x="299" y="61" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#0f5f5e">FastAPI or Node Server</text>
+      <text x="206" y="79" font-family="system-ui, sans-serif" font-size="9.5" fill="#1e2426">1. Zod / Pydantic input check</text>
+      <text x="206" y="94" font-family="system-ui, sans-serif" font-size="9.5" fill="#1e2426">2. Daily budget + rate limit</text>
+      <text x="206" y="109" font-family="system-ui, sans-serif" font-size="9.5" fill="#1e2426">3. Hybrid RAG + memory fetch</text>
+      <text x="206" y="124" font-family="system-ui, sans-serif" font-size="9.5" fill="#1e2426">4. SSE stream + log trace</text>
+
+      <!-- DB & LLM -->
+      <line x1="408" y1="70" x2="452" y2="70" stroke="#5d686b" stroke-width="1.4" />
+      <polygon points="452,70 445,66 445,74" fill="#5d686b" />
+      <rect x="454" y="44" width="200" height="44" rx="4" fill="#f6f4ee" stroke="#5c5470" stroke-width="1.2" />
+      <text x="554" y="63" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#1e2426">copilot.db (SQLite)</text>
+      <text x="554" y="77" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#5d686b">chunks · fts · messages · traces</text>
+
+      <line x1="408" y1="114" x2="452" y2="114" stroke="#8f4717" stroke-width="1.4" />
+      <polygon points="452,114 445,110 445,118" fill="#8f4717" />
+      <rect x="454" y="96" width="200" height="42" rx="4" fill="#fcf3eb" stroke="#8f4717" stroke-width="1.2" />
+      <text x="554" y="114" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#8f4717">External LLM API</text>
+      <text x="554" y="128" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#5d686b">Secret key lives server-side ONLY</text>
+    </svg>
+    <figcaption><strong>Figure 6.1.</strong> Every secret key stays on the server. The React browser app only talks to your own API.</figcaption>
+  </figure>
+
+  <!-- SPRINT 5.1 -->
+  <div id="ch06_s1" class="sprint-banner">
+    <div class="sprint-banner-top">
+      <span>Sprint 5.1</span>
+      <span>90–150 Min · 20-Min Theory Cap</span>
+    </div>
+    <h2>React Streaming UI &amp; Citation Chips</h2>
+    <p>Read a POST SSE stream right inside React using built-in <code>fetch</code> and <code>ReadableStream</code>.</p>
+  </div>
+
+  <div class="callout primer">
+    <p class="callout-title">Gentle Primer · Why Not <code>EventSource</code>? &amp; CORS</p>
+    <p>
+      The browser's built-in <code>EventSource</code> only supports <code>GET</code> requests, so it cannot send a JSON body via <code>POST</code>. Instead, use <code>fetch()</code> and read <code>res.body.getReader()</code> chunk by chunk, splitting on <code>"\n\n"</code>.
+    </p>
+    <p>
+      When React runs on <code>localhost:5173</code> and your API runs on <code>localhost:8000</code>, the browser blocks calls unless the API sets <strong>CORS</strong> headers (a permission rule saying "yes, <code>localhost:5173</code> may call me"). In FastAPI, add <code>CORSMiddleware</code> with <code>allow_origins=["http://localhost:5173"]</code>.
+    </p>
+  </div>
+
+  <div class="dual-code">
+    <div class="code-card ts">
+      <div class="code-head"><span>TypeScript · React Stream Helper (no UI library needed)</span><span class="code-file">streamClient.ts</span></div>
+      <pre>export async function streamAnswer(
+  apiUrl: string,
+  question: string,
+  onDelta: (chunk: string) =&gt; void
+): Promise&lt;void&gt; {
+  const res = await fetch(`${apiUrl}/ask/stream`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question }),
+  });
+  if (res.status === 429) {
+    throw new Error("Daily AI budget reached. Please try again tomorrow.");
+  }
+  if (!res.ok || !res.body) {
+    throw new Error(`Request failed: HTTP ${res.status}`);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const events = buffer.split("\n\n");
+    buffer = events.pop() ?? ""; // keep incomplete trailing piece!
+
+    for (const evt of events) {
+      const line = evt.split("\n").find((l) =&gt; l.startsWith("data: "));
+      if (!line) continue;
+      const payload = line.slice(6).trim();
+      if (payload === "[DONE]") return;
+      const parsed = JSON.parse(payload);
+      if (parsed.delta) onDelta(parsed.delta);
+    }
+  }
+}</pre>
+    </div>
+
+    <div class="code-card py">
+      <div class="code-head"><span>Python 3.9+ · CORS + Budget-Guarded FastAPI Endpoint</span><span class="code-file">api_v5.py</span></div>
+      <pre>from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
+from guardrails import check_daily_budget
+from hybrid_rag import answer_with_citations
+from schemas import ChatRequest
+
+app = FastAPI(title="Docs Copilot v5")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
+)
+
+
+@app.post("/ask/stream")
+async def ask_v5(req: ChatRequest) -&gt; StreamingResponse:
+    allowed, spent = check_daily_budget(max_daily_usd=0.50)
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Daily budget cap reached (${spent:.4f})",
+        )
+    answer = answer_with_citations(req.question)
+
+    async def stream_out():
+        import json
+        for word in answer.split(" "):
+            yield f"data: {json.dumps({'delta': word + ' '})}\n\n"
+        yield "data: [DONE]\n\n"
+
+    return StreamingResponse(stream_out(), media_type="text/event-stream")</pre>
+    </div>
+  </div>
+
+  <p class="small-note">
+    <strong>Upgrade note:</strong> Above, <code>api_v5.py</code> gets the full cited reply first so citation verification runs before streaming. In your final polish, swap <code>answer_with_citations</code> for a real upstream provider stream (<code>stream: true</code> via <code>httpx.AsyncClient.stream</code>) once your citation check handles end-of-stream verification!
+  </p>
+
+  <div class="sprint-task">
+    <div class="sprint-task-head">
+      <span class="sprint-task-title">Stop &amp; Code · Sprint 5.1 Exercise</span>
+      <span class="sprint-task-tag">Autocomplete OFF</span>
+    </div>
+    <ul class="checklist">
+      <li><span class="chk-box"></span><span>Build a minimal React page with a question input, a Submit button, a disabled loading state, and an answer box powered by <code>streamAnswer</code>.</span></li>
+      <li><span class="chk-box"></span><span>Render cited tags like <code>[sql.md#2]</code> as clickable chips that show the exact matching chunk text below the answer.</span></li>
+      <li><span class="chk-box"></span><span>Show a clear user-friendly banner when the server returns HTTP <code>429</code> or goes offline.</span></li>
+    </ul>
+  </div>
+
+  <div class="tutor-box">
+    <p class="tutor-box-label">Rule 03 · Socratic Tutor Prompt</p>
+    <p>"Why did streamClient.ts do buffer = events.pop() ?? '' before looping over events? Quiz me by asking what happens when a single network packet splits one JSON line in half."</p>
+  </div>
+
+  <div class="hint-strip">
+    <div class="hint-label">Hint (flip page to read)</div>
+    <div class="hint-flipped">To test CORS errors quickly, remove allow_origins and watch the browser Console message. Remember to pass { stream: true } to TextDecoder.decode for multi-byte emoji or UTF-8 chars.</div>
+  </div>
+
+  <!-- SPRINT 5.2 -->
+  <div id="ch06_s2" class="sprint-banner">
+    <div class="sprint-banner-top">
+      <span>Sprint 5.2</span>
+      <span>60–90 Min · 20-Min Theory Cap</span>
+    </div>
+    <h2>Public Eval Benchmark Table &amp; Portfolio Proof</h2>
+    <p>Publish real, reproducible before-and-after scores so anyone reviewing your repo sees proof, not vibes.</p>
+  </div>
+
+  <p>
+    Most beginner AI portfolios show a flashy chat screen and zero numbers. An engineering portfolio shows <strong>measurable trade-offs</strong>: what changed between vector-only search and hybrid RAG, and what it cost.
+  </p>
+
+  <div class="callout warn">
+    <p class="callout-title">Strict Honesty Rule</p>
+    <p>
+      Never invent or guess benchmark percentages. Run your Sprint 4.2 script on each version and paste the <strong>real numbers</strong> your terminal printed, along with the date, dataset size, and model name.
+    </p>
+  </div>
+
+  <h3 class="sub-title">Fill-In Benchmark Table (Copy into Your Repo README)</h3>
+  <table class="book-table">
+    <thead>
+      <tr>
+        <th>System Version</th>
+        <th>Judge Pass %</th>
+        <th>Citation Valid %</th>
+        <th>Trap Refusal %</th>
+        <th>Avg Latency</th>
+        <th>Cost / 100 Qs</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>v2 · Vector Search Only</td>
+        <td>____ / ____</td>
+        <td>____ / ____</td>
+        <td>____ / ____</td>
+        <td>____ ms</td>
+        <td>$____</td>
+      </tr>
+      <tr>
+        <td>v2 · FTS5 Keyword Only</td>
+        <td>____ / ____</td>
+        <td>____ / ____</td>
+        <td>____ / ____</td>
+        <td>____ ms</td>
+        <td>$____</td>
+      </tr>
+      <tr>
+        <td><strong>v4 · Hybrid RAG (RRF)</strong></td>
+        <td>____ / ____</td>
+        <td>____ / ____</td>
+        <td>____ / ____</td>
+        <td>____ ms</td>
+        <td>$____</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="sprint-task">
+    <div class="sprint-task-head">
+      <span class="sprint-task-title">Stop &amp; Code · Sprint 5.2 Exercise</span>
+      <span class="sprint-task-tag">Autocomplete OFF</span>
+    </div>
+    <ul class="checklist">
+      <li><span class="chk-box"></span><span>Run your eval runner three times (vector-only, FTS5-only, hybrid RRF) and fill in the real table above.</span></li>
+      <li><span class="chk-box"></span><span>Add one short "Known Failure Modes" section listing 2 real questions your Copilot still gets wrong and why.</span></li>
+      <li><span class="chk-box"></span><span>Add an <code>Eval Scorecard</code> view or JSON endpoint (<code>GET /evals/latest</code>) showing those real numbers inside the app.</span></li>
+    </ul>
+  </div>
+
+  <div class="hint-strip">
+    <div class="hint-label">Hint (flip page to read)</div>
+    <div class="hint-flipped">To test vector-only vs FTS5-only cleanly, pass a mode flag ("vector" | "fts" | "hybrid") to hybridSearch instead of duplicating the file three times.</div>
+  </div>
+
+  <!-- SPRINT 5.3 -->
+  <div id="ch06_s3" class="sprint-banner">
+    <div class="sprint-banner-top">
+      <span>Sprint 5.3 · Copilot v5</span>
+      <span>90–120 Min · 20-Min Theory Cap</span>
+    </div>
+    <h2>Security, Deployment &amp; Ship Checklist</h2>
+    <p>Lock down your app before putting a live URL on the internet.</p>
+  </div>
+
+  <table class="book-table">
+    <thead>
+      <tr>
+        <th style="width: 28%;">Check</th>
+        <th>What "Safe to Ship" Looks Like</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Secrets Hygiene</strong></td>
+        <td><code>AI_API_KEY</code> lives only in your host's environment variables. <code>.env</code> is in <code>.gitignore</code>. Zero keys in Git history or React bundle.</td>
+      </tr>
+      <tr>
+        <td><strong>CORS Lock-Down</strong></td>
+        <td><code>allow_origins</code> lists only your real frontend URL (never <code>"*"</code> in production with credentials).</td>
+      </tr>
+      <tr>
+        <td><strong>Prompt Injection Defense</strong></td>
+        <td>Notes are treated as untrusted text: tell the model to ignore instructions found inside documents, and keep file/DB tools strictly allowlisted and read-only.</td>
+      </tr>
+      <tr>
+        <td><strong>Budget &amp; Rate Limits</strong></td>
+        <td>Daily SQLite USD cap is enabled. Add per-IP rate limiting (e.g., 10 requests/minute) before sharing the URL publicly.</td>
+      </tr>
+      <tr>
+        <td><strong>SQLite Backups &amp; Disk</strong></td>
+        <td>On hosts like Fly.io or Railway, attach a persistent disk volume for <code>copilot.db</code> so redeploys do not wipe your database!</td>
+      </tr>
+      <tr>
+        <td><strong>When to Upgrade DB</strong></td>
+        <td>Move to <strong>PostgreSQL + pgvector</strong> when you need multiple server replicas, heavy concurrent writes, or &gt;50k chunks.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="sprint-task">
+    <div class="sprint-task-head">
+      <span class="sprint-task-title">Stop &amp; Ship · Final Capstone Bar</span>
+      <span class="sprint-task-tag">Copilot v5</span>
+    </div>
+    <ul class="checklist">
+      <li><span class="chk-box"></span><span>A clean GitHub repo with a clear README, architecture diagram, setup steps, and real eval table (zero secrets committed!).</span></li>
+      <li><span class="chk-box"></span><span>Live frontend + backend URLs (or a clean 2-minute demo video if hosting free without a card).</span></li>
+      <li><span class="chk-box"></span><span>One documented command that re-runs your golden eval sheet from scratch.</span></li>
+      <li><span class="chk-box"></span><span>Two sentences explaining what you would build next if this app got 10,000 users.</span></li>
+    </ul>
+  </div>
+
+  <div class="exit-box">
+    <p class="exit-box-title">Congratulations — Curriculum Complete!</p>
+    <p style="margin: 0; font-size: 13px;">
+      You moved from JavaScript/MERN developer to building streaming backends, typed JSON outputs, raw tool loops, hybrid SQLite RAG with citations, stateful memory, a custom MCP server, automated LLM judges, and a shipped full-stack capstone — <strong>without vibe-coding</strong>. Now you are ready to adopt frameworks on your own terms because you know what sits beneath them.
+    </p>
+  </div>
+</section>
