@@ -10,6 +10,7 @@
   --muted: #5d686b;
   --rule: #d9d4c9;
   --rule-strong: #b6afa0;
+  --control-border: #7d796f;
   --accent: #0f5f5e;
   --accent-soft: #ecf5f4;
   --accent-border: #9ec4c2;
@@ -22,6 +23,7 @@
   --warn-border: #dfc0a6;
   --ok: #1f5e3b;
   --ok-soft: #edf7f1;
+  --bar-offset: 72px;
 }
 
 * { box-sizing: border-box; }
@@ -37,6 +39,10 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
+[id] {
+  scroll-margin-top: var(--bar-offset, 72px);
+}
+
 code, pre, .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
 }
@@ -45,12 +51,45 @@ code, pre, .mono {
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
+/* Keyboard focus-visible indicator across interactive controls */
+:is(a, button, select, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Skip link (keyboard accessibility, hidden in print) */
+.skip-link {
+  position: fixed;
+  top: -120px;
+  left: 12px;
+  z-index: 120;
+  padding: 9px 14px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 6px 18px rgba(30, 36, 38, 0.22);
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  top: 10px;
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
 /* Minimal sticky top bar (screen only) */
 .screen-bar {
   position: sticky;
   top: 0;
   z-index: 50;
-  background: rgba(255, 253, 249, 0.96);
+  background: rgba(255, 253, 249, 0.97);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
   border-bottom: 1px solid var(--rule);
   padding: 10px 18px;
   display: flex;
@@ -59,6 +98,24 @@ code, pre, .mono {
   justify-content: space-between;
   gap: 10px;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.reading-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: transparent;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.reading-progress-bar {
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  transition: width 0.1s linear;
 }
 
 .screen-bar-title {
@@ -76,50 +133,77 @@ code, pre, .mono {
 
 .screen-bar-controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
 .screen-bar select {
+  font-family: inherit;
   font-size: 12px;
+  line-height: 1.2;
+  min-height: 32px;
   padding: 6px 10px;
   border-radius: 6px;
-  border: 1px solid var(--rule-strong);
+  border: 1px solid var(--control-border);
   background: #fff;
   color: var(--ink);
   max-width: 240px;
 }
 
 .btn-print {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
   font-size: 12px;
   font-weight: 600;
+  line-height: 1.2;
+  min-height: 32px;
   padding: 6px 13px;
   border-radius: 6px;
   border: 1px solid var(--accent);
   background: var(--accent);
   color: #fff;
   cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 0.15s ease;
 }
 
-.btn-print:hover { opacity: 0.92; }
+.btn-print:hover { opacity: 0.9; }
 
 .mode-toggle {
   display: inline-flex;
-  border: 1px solid var(--rule-strong);
+  border: 1px solid var(--control-border);
   border-radius: 6px;
-  overflow: hidden;
   background: #fff;
 }
 
 .mode-btn {
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
   font-size: 12px;
   font-weight: 600;
+  line-height: 1.2;
+  min-height: 30px;
   padding: 6px 10px;
   border: 0;
   background: transparent;
   color: var(--ink-soft);
   cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.mode-btn:first-child { border-radius: 5px 0 0 5px; }
+.mode-btn:last-child { border-radius: 0 5px 5px 0; }
+
+.mode-btn:focus-visible {
+  outline-offset: -2px;
+  position: relative;
+  z-index: 1;
 }
 
 .mode-btn + .mode-btn {
@@ -132,17 +216,23 @@ code, pre, .mono {
 }
 
 .btn-link {
-  display: inline-block;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
   font-size: 12px;
   font-weight: 600;
+  line-height: 1.2;
+  min-height: 32px;
   padding: 6px 11px;
   border-radius: 6px;
-  border: 1px solid var(--rule-strong);
+  border: 1px solid var(--control-border);
   background: #fff;
   color: var(--ink);
   text-decoration: none;
   cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, color 0.15s ease;
 }
 
 .btn-link:hover {
@@ -157,6 +247,10 @@ body.mode-chapter section[data-unit] {
 
 body.mode-chapter section[data-unit].is-active {
   display: block;
+}
+
+body.mode-chapter section[data-unit].cover-page.is-active {
+  display: flex;
 }
 
 body.mode-full .chapter-nav {
@@ -179,14 +273,17 @@ body.mode-chapter .book {
 }
 
 .chapter-nav-btn {
+  font-family: inherit;
   font-size: 12.5px;
   font-weight: 600;
+  min-height: 36px;
   padding: 8px 14px;
   border-radius: 6px;
-  border: 1px solid var(--rule-strong);
+  border: 1px solid var(--control-border);
   background: var(--paper);
   color: var(--ink);
   cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
 }
 
 .chapter-nav-btn:hover:not(:disabled) {
@@ -195,7 +292,7 @@ body.mode-chapter .book {
 }
 
 .chapter-nav-btn:disabled {
-  opacity: 0.4;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
@@ -227,7 +324,7 @@ body.mode-chapter .book {
   border: 1px solid var(--rule);
   box-shadow: 0 14px 36px rgba(30, 36, 38, 0.12);
   min-height: 297mm;
-  padding: 22mm 20mm 18mm;
+  padding: 22mm 20mm 18mm 23mm;
   margin-bottom: 22px;
   border-radius: 4px;
   display: flex;
@@ -235,6 +332,11 @@ body.mode-chapter .book {
   justify-content: space-between;
   position: relative;
   overflow: hidden;
+}
+
+.cover-page svg {
+  max-width: 100%;
+  height: auto;
 }
 
 .cover-accent-strip {
@@ -248,8 +350,10 @@ body.mode-chapter .book {
 
 .cover-top {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: 6px 14px;
   border-bottom: 1px solid var(--rule);
   padding-bottom: 12px;
   font-family: system-ui, -apple-system, sans-serif;
@@ -307,8 +411,8 @@ body.mode-chapter .book {
 }
 
 .cover-meta-label {
-  font-size: 9.5px;
-  letter-spacing: 0.12em;
+  font-size: 10.5px;
+  letter-spacing: 0.11em;
   text-transform: uppercase;
   color: var(--muted);
   display: block;
@@ -323,9 +427,10 @@ body.mode-chapter .book {
 
 .cover-footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-end;
-  gap: 14px;
+  gap: 10px 14px;
   border-top: 1px solid var(--rule);
   padding-top: 12px;
   font-family: system-ui, -apple-system, sans-serif;
@@ -359,6 +464,7 @@ body.mode-chapter .book {
   font-weight: 700;
   color: var(--ink);
   margin: 0 0 8px;
+  overflow-wrap: break-word;
 }
 
 .chapter-lead {
@@ -411,6 +517,7 @@ h2.sec-title {
   margin: 26px 0 10px;
   padding-bottom: 4px;
   border-bottom: 1px solid var(--rule);
+  overflow-wrap: break-word;
   break-after: avoid;
   page-break-after: avoid;
 }
@@ -430,12 +537,14 @@ h3.sub-title {
   letter-spacing: 0.06em;
   color: var(--ink-soft);
   margin: 18px 0 7px;
+  overflow-wrap: break-word;
   break-after: avoid;
   page-break-after: avoid;
 }
 
 p {
   margin: 0 0 11px;
+  overflow-wrap: break-word;
 }
 
 ul, ol {
@@ -445,6 +554,12 @@ ul, ol {
 
 li {
   margin-bottom: 5px;
+  overflow-wrap: break-word;
+}
+
+.book a:not(.toc-row) {
+  color: var(--accent);
+  text-underline-offset: 2px;
 }
 
 p code, li code, td code, th code {
@@ -454,6 +569,9 @@ p code, li code, td code, th code {
   border-radius: 3px;
   padding: 0 4px;
   color: var(--ink);
+  overflow-wrap: break-word;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 /* Sprint header divider */
@@ -573,15 +691,17 @@ p code, li code, td code, th code {
 
 .code-head {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: 4px 10px;
   padding: 5px 11px;
   background: rgba(30, 36, 38, 0.045);
   border-bottom: 1px solid var(--rule);
   font-family: system-ui, -apple-system, sans-serif;
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 700;
-  letter-spacing: 0.09em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-soft);
 }
@@ -589,23 +709,72 @@ p code, li code, td code, th code {
 .code-card.ts .code-head { color: var(--ts); background: var(--ts-soft); }
 .code-card.py .code-head { color: var(--py); background: var(--py-soft); }
 
+.code-head-right {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  margin-left: auto;
+}
+
 .code-head .code-file {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-weight: 500;
   text-transform: none;
   letter-spacing: 0;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 10.5px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.copy-btn {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  min-height: 24px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--control-border);
+  background: #fff;
+  color: var(--ink-soft);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.copy-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.copy-btn.is-copied {
+  border-color: var(--ok);
+  color: var(--ok);
+  background: var(--ok-soft);
+}
+
+.copy-btn.is-error {
+  border-color: var(--warn);
+  color: var(--warn);
+  background: var(--warn-soft);
 }
 
 .code-card pre {
   margin: 0;
   padding: 10px 12px;
-  font-size: 11px;
-  line-height: 1.46;
+  font-size: 11.5px;
+  line-height: 1.48;
   color: var(--ink);
   overflow-x: auto;
   white-space: pre;
+  tab-size: 2;
 }
 
 .dual-code {
@@ -617,6 +786,19 @@ p code, li code, td code, th code {
 }
 
 /* Tables */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: 12px 0 16px;
+  border-radius: 3px;
+}
+
+.table-wrap > table.book-table,
+.table-wrap > table.log-table {
+  margin: 0;
+}
+
 table.book-table {
   width: 100%;
   border-collapse: collapse;
@@ -639,6 +821,7 @@ table.book-table th {
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--ink-soft);
+  overflow-wrap: break-word;
 }
 
 table.book-table td {
@@ -646,6 +829,7 @@ table.book-table td {
   border-bottom: 1px solid var(--rule);
   vertical-align: top;
   color: var(--ink);
+  overflow-wrap: break-word;
 }
 
 table.book-table tr {
@@ -718,11 +902,11 @@ figure.diagram figcaption strong {
 }
 
 .sprint-task-tag {
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 600;
   color: var(--warn);
   text-transform: uppercase;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.06em;
 }
 
 .checklist {
@@ -738,6 +922,11 @@ figure.diagram figcaption strong {
   gap: 8px;
   margin-bottom: 6px;
   line-height: 1.48;
+}
+
+.checklist li > span:not(.chk-box) {
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 .checklist li:last-child { margin-bottom: 0; }
@@ -766,9 +955,9 @@ figure.diagram figcaption strong {
 
 .tutor-box-label {
   font-family: system-ui, -apple-system, sans-serif;
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--accent);
   margin: 0 0 4px;
@@ -776,10 +965,11 @@ figure.diagram figcaption strong {
 
 .tutor-box p {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
+  font-size: 11.5px;
   line-height: 1.5;
   color: var(--ink);
   margin: 0;
+  overflow-wrap: break-word;
 }
 
 /* Upside-down anti-spoiler hint */
@@ -796,20 +986,52 @@ figure.diagram figcaption strong {
 
 .hint-label {
   font-family: system-ui, -apple-system, sans-serif;
-  font-size: 9.5px;
-  letter-spacing: 0.12em;
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
-  margin-bottom: 2px;
+  margin-bottom: 4px;
+}
+
+.hint-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 2px auto 6px;
+  min-height: 26px;
+  padding: 3px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--control-border);
+  background: #fff;
+  color: var(--ink-soft);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.hint-toggle:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .hint-flipped {
-  display: inline-block;
+  display: block;
   transform: rotate(180deg);
   font-family: system-ui, -apple-system, sans-serif;
-  font-size: 11px;
-  line-height: 1.4;
+  font-size: 11.5px;
+  line-height: 1.44;
   color: var(--ink-soft);
+  max-width: 100%;
+  margin: 0 auto;
+  overflow-wrap: break-word;
+  transition: transform 0.2s ease;
+}
+
+.hint-strip.is-revealed .hint-flipped {
+  transform: none;
 }
 
 /* Exit check box */
@@ -847,6 +1069,16 @@ figure.diagram figcaption strong {
   text-decoration: none;
   color: var(--ink);
   padding: 2px 0;
+  overflow-wrap: break-word;
+  transition: color 0.12s ease;
+}
+
+.toc-row:hover {
+  color: var(--accent);
+}
+
+.toc-row:hover .toc-dots {
+  border-bottom-color: var(--accent);
 }
 
 .toc-row.major {
@@ -863,11 +1095,16 @@ figure.diagram figcaption strong {
   padding-left: 18px;
 }
 
+.toc-row.minor:hover {
+  color: var(--accent);
+}
+
 .toc-dots {
   flex: 1;
   border-bottom: 1px dotted var(--rule-strong);
   transform: translateY(-3px);
   min-width: 18px;
+  transition: border-color 0.12s ease;
 }
 
 .toc-pg {
@@ -876,6 +1113,7 @@ figure.diagram figcaption strong {
   color: var(--ink-soft);
   min-width: 24px;
   text-align: right;
+  flex-shrink: 0;
 }
 
 .toc-sub {
@@ -900,9 +1138,9 @@ table.log-table th {
   padding: 6px 7px;
   background: var(--surface);
   border: 1px solid var(--rule-strong);
-  font-size: 9.5px;
+  font-size: 10px;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   color: var(--ink-soft);
 }
 
@@ -914,10 +1152,12 @@ table.log-table td {
   color: var(--muted);
 }
 
-/* Running-header hint label on screen */
+/* Explicit print page break (subtle divider on screen) */
 .section-break {
   page-break-before: always;
   break-before: page;
+  border-top: 1px dashed var(--rule-strong);
+  margin: 28px 0 6px;
 }
 
 .small-note {
@@ -934,6 +1174,17 @@ table.log-table td {
   border-radius: 4px;
   margin-bottom: 18px;
   break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+/* Reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Print Rules (A4 Editorial Output) */
@@ -942,13 +1193,13 @@ table.log-table td {
   margin: 17mm 16mm 17mm 16mm;
   @bottom-left {
     content: "Applied AI Engineer — Field Workbook";
-    font-family: system-ui, -apple-system, sans-serif;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     font-size: 8pt;
     color: #667073;
   }
   @bottom-right {
-    content: "Page " counter(page);
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    content: "Page " counter(page) " of " counter(pages);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
     font-size: 8pt;
     color: #3f4a4d;
   }
@@ -962,8 +1213,18 @@ table.log-table td {
 
 @page front {
   margin: 14mm 16mm 15mm 16mm;
-  @bottom-left { content: "Applied AI Engineer — Front Matter"; font-family: system-ui, sans-serif; font-size: 8pt; color: #667073; }
-  @bottom-right { content: "Page " counter(page); font-family: ui-monospace, monospace; font-size: 8pt; color: #3f4a4d; }
+  @bottom-left {
+    content: "Applied AI Engineer — Front Matter";
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 8pt;
+    color: #667073;
+  }
+  @bottom-right {
+    content: "Page " counter(page) " of " counter(pages);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    font-size: 8pt;
+    color: #3f4a4d;
+  }
 }
 
 @media print {
@@ -973,13 +1234,47 @@ table.log-table td {
     line-height: 1.52;
     color: #161b1d !important;
   }
+  [id] {
+    scroll-margin-top: 0 !important;
+  }
+  .skip-link,
   .screen-bar,
-  .chapter-nav { display: none !important; }
+  .chapter-nav,
+  .copy-btn,
+  .hint-toggle {
+    display: none !important;
+  }
   body.mode-chapter section[data-unit] { display: block !important; }
+  body.mode-chapter section[data-unit].cover-page { display: flex !important; }
   .book {
     max-width: none !important;
     margin: 0 !important;
     padding: 0 !important;
+  }
+  .section-break {
+    border: 0 !important;
+    margin: 0 !important;
+  }
+  .book a:not(.toc-row) {
+    color: #161b1d;
+    text-decoration: underline;
+  }
+  .book a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 0.85em;
+    color: #3f4a4d;
+    word-break: break-all;
+  }
+  p, li {
+    orphans: 3;
+    widows: 3;
+  }
+  .code-head,
+  .sprint-task-head,
+  .tutor-box-label,
+  .exit-box-title {
+    break-after: avoid;
+    page-break-after: avoid;
   }
   .cover-page {
     page: cover;
@@ -991,6 +1286,7 @@ table.log-table td {
     min-height: 297mm !important;
     height: 297mm !important;
     padding: 24mm 20mm 20mm 24mm !important;
+    overflow: hidden !important;
     page-break-after: always;
     break-after: page;
   }
@@ -1012,18 +1308,21 @@ table.log-table td {
   .front-page .chapter-lead { font-size: 12.5px; }
   .front-page h2.sec-title { margin: 13px 0 6px; font-size: 13px; }
   .front-page .callout { margin: 7px 0; padding: 7px 11px; font-size: 11px; }
+  .front-page .table-wrap { margin: 7px 0 9px; }
   .front-page table.book-table { font-size: 10.5px; margin: 7px 0 9px; }
+  .front-page .table-wrap > table.book-table { margin: 0; }
   .front-page table.book-table th, .front-page table.book-table td { padding: 4.5px 7px; }
   .front-page .checklist { font-size: 11px; }
   .front-page .checklist li { margin-bottom: 4px; }
   .front-page .code-card { margin: 7px 0; }
-  .front-page .code-card pre { font-size: 7.4pt; padding: 7px 10px; line-height: 1.35; }
+  .front-page .code-card pre { font-size: 7.3pt; padding: 7px 10px; line-height: 1.35; }
   .front-page .toc-group { margin-bottom: 6px; }
   .front-page .toc-row.major { font-size: 12.5px; margin-top: 4px; padding: 1px 0; }
   .front-page .toc-row.minor { font-size: 10.2px; padding: 0.5px 0 0.5px 16px; }
-  .front-page .toc-sub { font-size: 9.8px; margin: 0 0 1px 16px; }
+  .front-page .toc-sub { font-size: 9.8px; margin: 0 0 1px 16px; max-width: 100%; }
   .front-page figure.diagram { margin: 12px 0 0 !important; padding: 9px 10px 7px; }
   .front-page figure.diagram svg { max-height: 44mm; }
+  .sheet,
   .chapter {
     background: transparent !important;
     border: none !important;
@@ -1034,20 +1333,64 @@ table.log-table td {
     page-break-before: always;
     break-before: page;
   }
+  .table-wrap {
+    overflow: visible !important;
+  }
+  table.book-table,
+  table.log-table {
+    break-inside: auto;
+    page-break-inside: auto;
+  }
+  table.book-table thead,
+  table.log-table thead {
+    display: table-header-group;
+  }
+  .code-card {
+    break-inside: auto;
+    page-break-inside: auto;
+    overflow: visible;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  .code-head {
+    font-size: 9.5px;
+    border-top-right-radius: 3px;
+  }
+  .code-head .code-file {
+    font-size: 9.5px;
+  }
   .code-card pre {
-    font-size: 7.75pt;
-    line-height: 1.42;
+    font-size: 7.3pt;
+    line-height: 1.35;
     white-space: pre-wrap;
     word-break: break-word;
+    overflow: visible;
+    orphans: 4;
+    widows: 4;
+  }
+  .tutor-box p {
+    font-size: 8.5pt;
+  }
+  .hint-strip .hint-flipped {
+    transform: rotate(180deg) !important;
+    transition: none !important;
+    font-size: 11px;
+  }
+  figure.diagram svg {
+    max-width: 100%;
   }
   .cover-page,
   .cover-accent-strip,
   .badge,
   .callout,
   .sprint-banner,
+  .code-card,
   .code-head,
   .tutor-box,
   .hint-strip,
+  .chk-box,
+  figure.diagram,
+  p code, li code, td code, th code,
   table.book-table th,
   table.log-table th,
   .answer-key-warn {
@@ -1058,13 +1401,103 @@ table.log-table td {
 
 /* Narrow screen safety */
 @media screen and (max-width: 680px) {
-  .screen-bar-controls { flex-wrap: wrap; }
+  body { font-size: 15px; }
+  .screen-bar {
+    position: relative;
+    padding: 10px 14px;
+    gap: 8px;
+  }
+  .reading-progress { display: none; }
+  .screen-bar-controls {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .screen-bar select {
+    max-width: 100%;
+    flex: 1 1 100%;
+    min-height: 40px;
+  }
+  .mode-btn,
+  .btn-link,
+  .btn-print {
+    min-height: 40px;
+  }
   .screen-bar-sub { display: none; }
-  .chapter-nav { flex-wrap: wrap; }
+  .book {
+    margin: 12px auto 32px;
+    padding: 0 8px;
+  }
+  .chapter-nav {
+    flex-wrap: wrap;
+    padding: 0 8px;
+    margin-bottom: 32px;
+  }
   .chapter-nav-label { order: -1; width: 100%; }
-  .sheet, .chapter, .front-page { padding: 20px 16px; }
-  .cover-page { padding: 26px 20px 22px 26px; min-height: auto; }
+  .chapter-nav-btn {
+    flex: 1 1 auto;
+    min-height: 40px;
+    text-align: center;
+  }
+  .sheet, .chapter, .front-page { padding: 18px 14px; }
+  .cover-accent-strip { width: 5mm; }
+  .cover-page {
+    padding: 24px 18px 22px calc(5mm + 16px);
+    min-height: auto;
+  }
   .cover-title { font-size: 32px; }
+  .cover-subtitle { font-size: 16.5px; }
   .cover-meta-grid { grid-template-columns: 1fr; gap: 10px; }
   .chapter-title { font-size: 24px; }
+  .toc-row.minor { padding-left: 12px; }
+  .toc-sub { margin-left: 12px; max-width: none; }
+  .code-head-right {
+    width: 100%;
+    justify-content: space-between;
+    margin-left: 0;
+  }
+  .copy-btn,
+  .hint-toggle { min-height: 32px; padding: 4px 10px; }
+  /* Pure-CSS horizontal scroll fallback for unwrapped tables on narrow screens */
+  table.book-table,
+  table.log-table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .table-wrap > table.book-table,
+  .table-wrap > table.log-table {
+    display: table;
+    width: 100%;
+    overflow: visible;
+  }
+  /* Keep wide SVG diagrams legible via horizontal pan with pinned caption */
+  figure.diagram {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px 10px 8px;
+  }
+  figure.diagram svg {
+    min-width: 520px;
+  }
+  figure.diagram figcaption {
+    position: sticky;
+    left: 0;
+  }
+}
+
+/* Comfortable touch targets on coarse-pointer tablets/phones */
+@media screen and (pointer: coarse) {
+  .screen-bar select,
+  .mode-btn,
+  .btn-link,
+  .btn-print,
+  .chapter-nav-btn {
+    min-height: 40px;
+  }
+  .copy-btn,
+  .hint-toggle {
+    min-height: 32px;
+  }
 }

@@ -29,7 +29,11 @@ export const NoteMetaSchema = z.object({
 });
 export type NoteMeta = z.infer&lt;typeof NoteMetaSchema&gt;;
 
-const res = NoteMetaSchema.safeParse({ id: "n1", title: "SQL", tags: "oops" });
+const res = NoteMetaSchema.safeParse({
+  id: "n1",
+  title: "SQL",
+  tags: "not-an-array",
+});
 if (!res.success) {
   for (const issue of res.error.issues) {
     console.log(issue.path.join("."), "-&gt;", issue.message);
@@ -58,21 +62,22 @@ print(meta.model_dump())</pre>
   <div class="dual-code">
     <div class="code-card ts">
       <div class="code-head"><span>TypeScript · Sprint 0.3 (/health + Safe JSON.parse)</span><span class="code-file">answer_0_3.ts</span></div>
-      <pre>// Inside http.createServer callback:
-if (req.method === "GET" &amp;&amp; req.url === "/health") {
-  res.writeHead(200, { "Content-Type": "application/json" });
-  res.end(JSON.stringify({ status: "ok", version: "v0" }));
-  return;
-}
-
-let raw: unknown;
-try {
-  raw = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-} catch {
-  res.writeHead(400, { "Content-Type": "application/json" });
-  res.end(JSON.stringify({ error: "Invalid JSON body" }));
-  return;
-}</pre>
+      <pre>// Put GET /health BEFORE the 404 guard in server.ts:
+// if (req.method === "GET" &amp;&amp; req.url === "/health") {
+//   res.writeHead(200, { "Content-Type": "application/json" });
+//   res.end(JSON.stringify({ status: "ok", version: "v0" }));
+//   return;
+// }
+//
+// On POST /ask/stream (after collecting chunks into Buffer[]):
+// let raw: unknown;
+// try {
+//   raw = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+// } catch {
+//   res.writeHead(400, { "Content-Type": "application/json" });
+//   res.end(JSON.stringify({ error: "Invalid JSON body" }));
+//   return;
+// }</pre>
     </div>
 
     <div class="code-card py">
@@ -117,24 +122,36 @@ export const TriageResultSchema = z.object({
   reason: z.string().min(3),
   keywords: z.array(z.string()).min(1).max(4),
 });
+export type TriageResult = z.infer&lt;typeof TriageResultSchema&gt;;
 
 export function countWordsSafe(notesDir: string, filename: string): string {
-  const root = path.resolve(notesDir);
+  const root = fs.realpathSync(notesDir);
   const target = path.resolve(root, filename);
   if (!target.startsWith(root + path.sep)) return "ERROR: blocked path.";
   if (!fs.existsSync(target)) return "ERROR: file not found.";
-  const words = fs.readFileSync(target, "utf8").trim().split(/\s+/).filter(Boolean);
-  return String(words.length);
+  const real = fs.realpathSync(target);
+  if (!real.startsWith(root + path.sep)) return "ERROR: blocked path.";
+  if (!fs.statSync(real).isFile()) return "ERROR: file not found.";
+  const text = fs.readFileSync(real, "utf8").trim();
+  return String(text ? text.split(/\s+/).length : 0);
 }
 
-// Safe tool argument parsing inside askWithTools:
-let args: Record&lt;string, unknown&gt; = {};
-try {
-  args = JSON.parse(tc.function.arguments || "{}");
-} catch (err) {
-  messages.push({ role: "tool", tool_call_id: tc.id, content: `Bad args: ${err}` });
-  continue;
-}</pre>
+// Safe tool argument parsing inside askWithTools loop:
+// let args: Record&lt;string, unknown&gt; = {};
+// try {
+//   const parsed = JSON.parse(tc.function.arguments || "{}");
+//   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+//     throw new Error("Tool arguments must be a JSON object");
+//   }
+//   args = parsed as Record&lt;string, unknown&gt;;
+// } catch (err) {
+//   messages.push({
+//     role: "tool",
+//     tool_call_id: tc.id,
+//     content: `Bad args: ${err}`,
+//   });
+//   continue;
+// }</pre>
     </div>
 
     <div class="code-card py">
@@ -163,8 +180,14 @@ def count_words_safe(notes_dir: str, filename: str) -&gt; str:
 # Inside ask_with_tools loop:
 # try:
 #     args = json.loads(tc["function"].get("arguments") or "{}")
-# except json.JSONDecodeError as err:
-#     messages.append({"role": "tool", "tool_call_id": tc["id"], "content": f"Bad args: {err}"})
+#     if not isinstance(args, dict):
+#         raise ValueError("Tool arguments must be a JSON object")
+# except (json.JSONDecodeError, ValueError) as err:
+#     messages.append({
+#         "role": "tool",
+#         "tool_call_id": tc["id"],
+#         "content": f"Bad args: {err}",
+#     })
 #     continue</pre>
     </div>
   </div>
@@ -173,20 +196,27 @@ def count_words_safe(notes_dir: str, filename: str) -&gt; str:
   <div class="dual-code">
     <div class="code-card ts">
       <div class="code-head"><span>TypeScript · Tagged Chunk, Vector Search &amp; Citation Check</span><span class="code-file">answer_2.ts</span></div>
-      <pre>// Sprint 2.1: prefix every chunk with its filename
+      <pre>import { cosineSimilarity } from "./search";
+
+// Sprint 2.1: prefix every chunk with its filename
 export function tagChunk(file: string, chunk: string): string {
   return `[File: ${file}]\n${chunk}`;
 }
 
-// Sprint 2.2: pure cosine vector search
-export function vectorSearch(rows: { id: number; embedding_json: string; content: string }[], qVec: number[], topK = 5) {
+// Sprint 2.2: pure cosine vector search (pass rows from chunks + query vec)
+type ChunkRow = { id: number; embedding_json: string; content: string };
+
+export function vectorSearch(rows: ChunkRow[], qVec: number[], topK = 5) {
   return rows
-    .map((r) =&gt; ({ ...r, score: cosineSimilarity(qVec, JSON.parse(r.embedding_json)) }))
+    .map((r) =&gt; ({
+      ...r,
+      score: cosineSimilarity(qVec, JSON.parse(r.embedding_json)),
+    }))
     .sort((a, b) =&gt; b.score - a.score)
     .slice(0, topK);
 }
 
-// Sprint 2.3: verify every [file#idx] tag came from retrieved hits
+// Sprint 2.3: extractCitations / verifyCitations against retrieved hits
 export function verifyCitations(answer: string, allowed: string[]) {
   const found = [...answer.matchAll(/\[([^\]]+#\d+)\]/g)].map((m) =&gt; m[1]);
   const set = new Set(allowed);
@@ -200,13 +230,17 @@ export function verifyCitations(answer: string, allowed: string[]) {
       <pre>import json
 import re
 from typing import Any, Dict, List
+from search import cosine_similarity
 
 
 def tag_chunk(filename: str, chunk: str) -&gt; str:
     return f"[File: {filename}]\n{chunk}"
 
 
-def vector_search(rows: List[Dict[str, Any]], q_vec: List[float], top_k: int = 5):
+# Sprint 2.2: pure cosine vector search (pass rows from chunks + query vec)
+def vector_search(
+    rows: List[Dict[str, Any]], q_vec: List[float], top_k: int = 5
+) -&gt; List[Dict[str, Any]]:
     scored = []
     for r in rows:
         score = cosine_similarity(q_vec, json.loads(r["embedding_json"]))
@@ -226,26 +260,43 @@ def verify_citations(answer: str, allowed: List[str]) -&gt; Dict[str, Any]:
   <div class="dual-code">
     <div class="code-card ts">
       <div class="code-head"><span>TypeScript · Canonical Sig, Clear Session &amp; save_memory MCP</span><span class="code-file">answer_3.ts</span></div>
-      <pre>// Sprint 3.1: canonical key-sorted signature
+      <pre>// Sprint 3.1: canonical recursive key-sorted signature
+function sortKeys(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(sortKeys);
+  if (v &amp;&amp; typeof v === "object") {
+    const obj = v as Record&lt;string, unknown&gt;;
+    return Object.keys(obj).sort().reduce&lt;Record&lt;string, unknown&gt;&gt;(
+      (acc, k) =&gt; { acc[k] = sortKeys(obj[k]); return acc; },
+      {}
+    );
+  }
+  return v;
+}
+
 export function canonicalSig(name: string, args: Record&lt;string, unknown&gt;): string {
-  const sorted = Object.keys(args).sort().reduce&lt;Record&lt;string, unknown&gt;&gt;((acc, k) =&gt; {
-    acc[k] = args[k]; return acc;
-  }, {});
-  return `${name}:${JSON.stringify(sorted)}`;
+  return `${name}:${JSON.stringify(sortKeys(args))}`;
 }
 
 // Sprint 3.2: ON DELETE CASCADE removes matching messages automatically
-function clearSession(db: any, sessionId: string) {
-  db.exec("PRAGMA foreign_keys = ON;");
+export function clearSession(db: any, sessionId: string) {
+  db.exec("PRAGMA foreign_keys = ON;"); // must be ON outside a transaction
   db.prepare("DELETE FROM sessions WHERE id = ?").run(sessionId);
 }
 
-// Sprint 3.3: handle save_memory or unknown tool in MCP
+// Sprint 3.3: also list save_memory in tools/list, then place before -32601:
 // else if (method === "tools/call" &amp;&amp; params?.name === "save_memory") {
-//   mem.saveFact(String(params.arguments.key), String(params.arguments.value));
-//   send({ jsonrpc: "2.0", id, result: { content: [{ type: "text", text: "Saved." }] } });
+//   const a = params.arguments ?? {};
+//   if (typeof a.key !== "string" || typeof a.value !== "string") {
+//     send({ jsonrpc: "2.0", id,
+//       error: { code: -32602, message: "key and value strings required" } });
+//     return;
+//   }
+//   mem.saveFact(a.key, a.value);
+//   send({ jsonrpc: "2.0", id,
+//     result: { content: [{ type: "text", text: "Saved." }] } });
 // } else if (method === "tools/call") {
-//   send({ jsonrpc: "2.0", id, error: { code: -32602, message: "Unknown tool" } });
+//   send({ jsonrpc: "2.0", id,
+//     error: { code: -32602, message: "Unknown tool" } });
 // }</pre>
     </div>
 
@@ -260,30 +311,48 @@ def canonical_sig(name: str, args: Dict[str, Any]) -&gt; str:
 
 
 def clear_session(conn, session_id: str) -&gt; None:
-    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA foreign_keys = ON")  # outside an open transaction
     conn.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
     conn.commit()
 
 
-# Sprint 3.3 inside mcp_server.py:
+# Sprint 3.3: also list save_memory in tools/list, then place before -32601:
 # elif method == "tools/call" and params.get("name") == "save_memory":
 #     a = params.get("arguments") or {}
-#     mem.save_fact(str(a["key"]), str(a["value"]))
-#     send({"jsonrpc": "2.0", "id": req_id, "result": {"content": [{"type": "text", "text": "Saved."}]}})
+#     if not isinstance(a.get("key"), str) or not isinstance(a.get("value"), str):
+#         send({"jsonrpc": "2.0", "id": req_id,
+#               "error": {"code": -32602, "message": "key/value strings required"}})
+#         continue
+#     mem.save_fact(a["key"], a["value"])
+#     send({"jsonrpc": "2.0", "id": req_id,
+#           "result": {"content": [{"type": "text", "text": "Saved."}]}})
 # elif method == "tools/call":
-#     send({"jsonrpc": "2.0", "id": req_id, "error": {"code": -32602, "message": "Unknown tool"}})</pre>
+#     send({"jsonrpc": "2.0", "id": req_id,
+#           "error": {"code": -32602, "message": "Unknown tool"}})</pre>
     </div>
   </div>
 
   <h2 class="sec-title"><span class="sec-num">B.4</span> Phase 4 &amp; Phase 5 Solutions (Sprints 4.1 – 5.2)</h2>
   <div class="dual-code">
     <div class="code-card ts">
-      <div class="code-head"><span>TypeScript · Trap Refusal, Citation Chips &amp; Search Mode</span><span class="code-file">answer_4_5.ts</span></div>
+      <div class="code-head"><span>TypeScript · Trap Refusal, Budget Guard, Chips &amp; Mode</span><span class="code-file">answer_4_5.ts</span></div>
       <pre>// Sprint 4.2: cheap deterministic trap check before calling an LLM judge
 export function refusedCorrectly(answer: string): boolean {
   const low = answer.toLowerCase();
-  return low.includes("do not know") || low.includes("not in your notes");
+  return (
+    low.includes("do not know")
+    || low.includes("don't know")
+    || low.includes("not in your notes")
+  );
 }
+
+// Sprint 4.3: cap question (z.string().trim().min(3).max(600)), pass
+// max_tokens: 450 + fetchWithTimeout(..., 15000), and log budget_blocked:
+// if (!budget.allowed) {
+//   logTrace({ question, retrieved: [], answer: null, inputTokens: 0,
+//     outputTokens: 0, costUsd: 0, latencyMs: 0, status: "budget_blocked" });
+//   return reply429();
+// }
 
 // Sprint 5.1: pull unique [file#idx] labels to render clickable chips in React
 export function extractChipIds(answer: string): string[] {
@@ -299,28 +368,43 @@ export type SearchMode = "vector" | "fts" | "hybrid";
     </div>
 
     <div class="code-card py">
-      <div class="code-head"><span>Python 3.9+ · Trap Refusal, Trace Query &amp; Mode Flag</span><span class="code-file">answer_4_5.py</span></div>
+      <div class="code-head"><span>Python 3.9+ · Trace SQL, Trap Refusal, Budget, Chips &amp; Mode</span><span class="code-file">answer_4_5.py</span></div>
       <pre>import re
-from typing import List
+from typing import List, Literal
 
 
 # Sprint 4.1: SQL summary for last 20 requests
 STATS_SQL = """
-SELECT ROUND(AVG(latency_ms), 1) AS avg_ms,
-       ROUND(SUM(cost_usd), 5) AS total_usd
-FROM (SELECT latency_ms, cost_usd FROM traces ORDER BY id DESC LIMIT 20);
+SELECT COALESCE(ROUND(AVG(latency_ms), 1), 0.0) AS avg_ms,
+       COALESCE(ROUND(SUM(cost_usd), 6), 0.0) AS total_usd
+FROM (
+  SELECT latency_ms, cost_usd FROM traces ORDER BY id DESC LIMIT 20
+);
 """
 
 
 # Sprint 4.2: deterministic trap refusal check
 def refused_correctly(answer: str) -&gt; bool:
     low = answer.lower()
-    return "do not know" in low or "not in your notes" in low
+    return (
+        "do not know" in low
+        or "don't know" in low
+        or "not in your notes" in low
+    )
+
+
+# Sprint 4.3: cap question with Field(min_length=3, max_length=600),
+# pass "max_tokens": 450, set timeout=15 in urlopen(...), and call
+# log_trace(..., status="budget_blocked") before raising HTTPException(429).
 
 
 # Sprint 5.1: unique citation chip IDs
 def extract_chip_ids(answer: str) -&gt; List[str]:
-    return list(dict.fromkeys(re.findall(r"\[([^\]]+#\d+)\]", answer)))</pre>
+    return list(dict.fromkeys(re.findall(r"\[([^\]]+#\d+)\]", answer)))
+
+
+# Sprint 5.2: mode flag matching TypeScript SearchMode
+SearchMode = Literal["vector", "fts", "hybrid"]</pre>
     </div>
   </div>
 </section>

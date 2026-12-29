@@ -2,12 +2,12 @@
 
 A self-paced workbook for full-stack and MERN developers learning applied AI engineering through one running project: a **Docs & Notes Q&A Copilot** (`v0` to `v5`).
 
-Every code example is shown in both **TypeScript** and **Python (3.9+)** using raw HTTP and local **SQLite**, with inline vector SVG diagrams, upside-down hints, and a full Answer Key.
+Every code example is shown in both **TypeScript** and **Python (3.9+)** using raw HTTP and local **SQLite**, with inline vector SVG diagrams, upside-down hints (with a reveal toggle on screen), and a full Answer Key.
 
 ## Ways to read
 
-- **Online (GitHub Pages):** Open the published site to read either **Chapter by chapter** or as one **Full book**. Use the toggle in the top bar.
-- **Offline HTML:** Save `docs/index.html` and open it in any browser. It needs no internet connection.
+- **Online (GitHub Pages):** Open the published site to read either **Chapter by chapter** (`←` / `→` keys navigate chapters) or as one **Full book**. Use the toggle in the top bar.
+- **Offline HTML:** Save `docs/index.html` and open it in any browser. It needs no internet connection. (Keep `applied-ai-engineer-workbook.pdf` in the same folder if you want the **Download PDF** button to work offline.)
 - **PDF copy:** Download `docs/applied-ai-engineer-workbook.pdf` (A4 print edition) directly from the top bar, or click **Print / Save as PDF** in the browser. Printing always includes every chapter.
 
 ## Folder layout
@@ -20,7 +20,7 @@ applied-ai-engineer-book/
 │   └── chapters/                          # 10 modular HTML chapter files
 ├── scripts/
 │   ├── build.py                           # Compiles src/ into docs/index.html
-│   ├── verify_snippets.py                 # Checks offline links, Python syntax, SQLite/FTS5
+│   ├── verify_snippets.py                 # Checks offline assets, HTML/links, Python 3.9+ AST, SQLite/FTS5, TOC
 │   ├── inspect_pdf.py                     # Reads PDF page numbers via pypdf (Linux/macOS)
 │   └── sync_toc.py                        # Two-pass HTML -> Chromium PDF -> TOC sync
 ├── docs/                                  # Published straight to GitHub Pages
@@ -33,7 +33,7 @@ applied-ai-engineer-book/
 
 ## Rebuild & verify
 
-Build the HTML book and run automated checks (Python 3 standard library only, no extra installs):
+Build the HTML book and run automated checks (Python 3 standard library only; Node.js is used automatically for inline JS syntax checking if installed):
 
 ```bash
 python3 scripts/build.py
@@ -49,7 +49,7 @@ pip install -r requirements.txt
 python3 scripts/sync_toc.py
 ```
 
-Preview PNGs are saved inside `renders/` when `pdftoppm` is installed and are ignored by Git.
+Set `CHROME_BIN=/path/to/chrome` if Google Chrome or Chromium is not on your `PATH`. Preview PNGs are saved inside `renders/` when `pdftoppm` is installed (`poppler-utils` on Linux or `brew install poppler` on macOS) and are ignored by Git.
 
 ## Publish with GitHub Pages
 
