@@ -15,20 +15,23 @@
 
   <figure class="diagram">
     <svg viewBox="0 0 680 164" role="img" aria-label="Full-stack production architecture for Copilot v5">
+      <title>Copilot v5 full-stack production architecture</title>
       <rect x="8" y="8" width="664" height="148" rx="6" fill="#fffdf9" stroke="#d9d4c9" />
       <text x="24" y="29" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#0f5f5e" letter-spacing="0.08em">COPILOT v5 · FULL-STACK PRODUCTION ARCHITECTURE</text>
 
       <!-- Browser -->
       <rect x="24" y="54" width="132" height="72" rx="4" fill="#edf4f9" stroke="#1f5476" stroke-width="1.3" />
       <text x="90" y="76" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#1f5476">React Frontend</text>
-      <text x="90" y="93" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#3f4a4d">POST /ask/stream</text>
-      <text x="90" y="106" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#3f4a4d">Citation pills +</text>
-      <text x="90" y="118" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#3f4a4d">Public Eval tab</text>
+      <text x="90" y="93" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#3f4a4d">POST /ask/stream</text>
+      <text x="90" y="106" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#3f4a4d">Citation chips +</text>
+      <text x="90" y="119" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#3f4a4d">Public Eval tab</text>
 
       <line x1="156" y1="84" x2="188" y2="84" stroke="#5d686b" stroke-width="1.5" />
       <polygon points="188,84 181,80 181,88" fill="#5d686b" />
+      <text x="172" y="77" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#5d686b">POST</text>
       <line x1="188" y1="98" x2="156" y2="98" stroke="#0f5f5e" stroke-width="1.5" stroke-dasharray="3,2" />
       <polygon points="156,98 163,94 163,102" fill="#0f5f5e" />
+      <text x="172" y="111" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" font-weight="600" fill="#0f5f5e">SSE</text>
 
       <!-- API Server -->
       <rect x="190" y="42" width="218" height="96" rx="4" fill="#ecf5f4" stroke="#0f5f5e" stroke-width="1.4" />
@@ -39,17 +42,18 @@
       <text x="206" y="124" font-family="system-ui, sans-serif" font-size="9.5" fill="#1e2426">4. SSE stream + log trace</text>
 
       <!-- DB & LLM -->
-      <line x1="408" y1="70" x2="452" y2="70" stroke="#5d686b" stroke-width="1.4" />
-      <polygon points="452,70 445,66 445,74" fill="#5d686b" />
-      <rect x="454" y="44" width="200" height="44" rx="4" fill="#f6f4ee" stroke="#5c5470" stroke-width="1.2" />
-      <text x="554" y="63" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#1e2426">copilot.db (SQLite)</text>
-      <text x="554" y="77" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#5d686b">chunks · fts · messages · traces</text>
+      <line x1="408" y1="68" x2="452" y2="68" stroke="#5d686b" stroke-width="1.4" />
+      <polygon points="452,68 445,64 445,72" fill="#5d686b" />
+      <rect x="454" y="42" width="200" height="48" rx="4" fill="#f6f4ee" stroke="#5c5470" stroke-width="1.2" />
+      <text x="554" y="58" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#1e2426">copilot.db (SQLite)</text>
+      <text x="554" y="71" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#5d686b">chunks · fts · sessions</text>
+      <text x="554" y="83" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#5d686b">messages · memories · traces</text>
 
-      <line x1="408" y1="114" x2="452" y2="114" stroke="#8f4717" stroke-width="1.4" />
-      <polygon points="452,114 445,110 445,118" fill="#8f4717" />
+      <line x1="408" y1="116" x2="452" y2="116" stroke="#8f4717" stroke-width="1.4" />
+      <polygon points="452,116 445,112 445,120" fill="#8f4717" />
       <rect x="454" y="96" width="200" height="42" rx="4" fill="#fcf3eb" stroke="#8f4717" stroke-width="1.2" />
       <text x="554" y="114" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#8f4717">External LLM API</text>
-      <text x="554" y="128" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#5d686b">Secret key lives server-side ONLY</text>
+      <text x="554" y="128" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#5d686b">Secret key lives server-side ONLY</text>
     </svg>
     <figcaption><strong>Figure 6.1.</strong> Every secret key stays on the server. The React browser app only talks to your own API.</figcaption>
   </figure>
@@ -82,7 +86,8 @@
   question: string,
   onDelta: (chunk: string) =&gt; void
 ): Promise&lt;void&gt; {
-  const res = await fetch(`${apiUrl}/ask/stream`, {
+  const base = apiUrl.replace(/\/$/, "");
+  const res = await fetch(`${base}/ask/stream`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ question }),
@@ -97,33 +102,47 @@
   const decoder = new TextDecoder();
   let buffer = "";
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const events = buffer.split("\n\n");
-    buffer = events.pop() ?? ""; // keep incomplete trailing piece!
+  const handleEvent = (evt: string): boolean =&gt; {
+    const line = evt.split(/\r?\n/).find((l) =&gt; l.startsWith("data:"));
+    if (!line) return false;
+    const payload = line.slice(5).trim();
+    if (payload === "[DONE]") return true;
+    const parsed = JSON.parse(payload);
+    if (parsed.delta) onDelta(parsed.delta);
+    return false;
+  };
 
-    for (const evt of events) {
-      const line = evt.split("\n").find((l) =&gt; l.startsWith("data: "));
-      if (!line) continue;
-      const payload = line.slice(6).trim();
-      if (payload === "[DONE]") return;
-      const parsed = JSON.parse(payload);
-      if (parsed.delta) onDelta(parsed.delta);
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const events = buffer.split(/\r?\n\r?\n/);
+      buffer = events.pop() ?? ""; // keep incomplete trailing piece!
+
+      for (const evt of events) {
+        if (handleEvent(evt)) return;
+      }
     }
+    buffer += decoder.decode();
+    if (buffer.trim()) handleEvent(buffer);
+  } finally {
+    reader.releaseLock();
   }
 }</pre>
     </div>
 
     <div class="code-card py">
       <div class="code-head"><span>Python 3.9+ · CORS + Budget-Guarded FastAPI Endpoint</span><span class="code-file">api_v5.py</span></div>
-      <pre>from fastapi import FastAPI, HTTPException
+      <pre>import asyncio
+import json
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from guardrails import check_daily_budget
 from hybrid_rag import answer_with_citations
 from schemas import ChatRequest
+from tracer import log_trace
 
 app = FastAPI(title="Docs Copilot v5")
 app.add_middleware(
@@ -138,24 +157,35 @@ app.add_middleware(
 async def ask_v5(req: ChatRequest) -&gt; StreamingResponse:
     allowed, spent = check_daily_budget(max_daily_usd=0.50)
     if not allowed:
+        log_trace(
+            question=req.question, retrieved=[], answer=None,
+            input_tokens=0, output_tokens=0, cost_usd=0.0,
+            latency_ms=0, status="budget_blocked",
+            error_msg=f"Spent ${spent:.4f}",
+        )
         raise HTTPException(
             status_code=429,
             detail=f"Daily budget cap reached (${spent:.4f})",
         )
-    answer = answer_with_citations(req.question)
+    answer = await asyncio.to_thread(answer_with_citations, req.question)
 
     async def stream_out():
-        import json
-        for word in answer.split(" "):
-            yield f"data: {json.dumps({'delta': word + ' '})}\n\n"
+        words = answer.split(" ") if answer else []
+        for i, word in enumerate(words):
+            chunk = word if i == len(words) - 1 else word + " "
+            yield f"data: {json.dumps({'delta': chunk})}\n\n"
         yield "data: [DONE]\n\n"
 
-    return StreamingResponse(stream_out(), media_type="text/event-stream")</pre>
+    return StreamingResponse(
+        stream_out(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )</pre>
     </div>
   </div>
 
   <p class="small-note">
-    <strong>Upgrade note:</strong> Above, <code>api_v5.py</code> gets the full cited reply first so citation verification runs before streaming. In your final polish, swap <code>answer_with_citations</code> for a real upstream provider stream (<code>stream: true</code> via <code>httpx.AsyncClient.stream</code>) once your citation check handles end-of-stream verification!
+    <strong>Upgrade note:</strong> Above, <code>api_v5.py</code> gets the full cited reply first so your citation check (<code>verify_citations</code> from Sprint 2.3) can run before streaming. In your final polish, swap <code>answer_with_citations</code> for a real upstream provider stream (<code>stream: true</code> via <code>httpx.AsyncClient.stream</code>) once your citation check handles end-of-stream verification!
   </p>
 
   <div class="sprint-task">
@@ -231,7 +261,7 @@ async def ask_v5(req: ChatRequest) -&gt; StreamingResponse:
         <td>$____</td>
       </tr>
       <tr>
-        <td><strong>v4 · Hybrid RAG (RRF)</strong></td>
+        <td><strong>v2 · Hybrid RAG (RRF)</strong></td>
         <td>____ / ____</td>
         <td>____ / ____</td>
         <td>____ / ____</td>
@@ -282,7 +312,7 @@ async def ask_v5(req: ChatRequest) -&gt; StreamingResponse:
       </tr>
       <tr>
         <td><strong>CORS Lock-Down</strong></td>
-        <td><code>allow_origins</code> lists only your real frontend URL (never <code>"*"</code> in production with credentials).</td>
+        <td><code>allow_origins</code> lists only your real frontend URL (never <code>"*"</code> in production; browsers reject <code>"*"</code> with credentials).</td>
       </tr>
       <tr>
         <td><strong>Prompt Injection Defense</strong></td>

@@ -15,45 +15,46 @@
 
   <figure class="diagram">
     <svg viewBox="0 0 680 144" role="img" aria-label="Automated evaluation pipeline with deterministic code checks followed by an LLM judge">
+      <title>Automated Evaluation Pipeline</title>
       <rect x="8" y="8" width="664" height="128" rx="6" fill="#fffdf9" stroke="#d9d4c9" />
       <text x="24" y="30" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#0f5f5e" letter-spacing="0.08em">EVAL PIPELINE: CHEAP CODE CHECKS FIRST, LLM JUDGE SECOND</text>
 
       <rect x="24" y="48" width="112" height="62" rx="4" fill="#edf4f9" stroke="#1f5476" />
       <text x="80" y="72" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#1f5476">Golden Set</text>
-      <text x="80" y="87" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#3f4a4d">15 real Qs +</text>
-      <text x="80" y="99" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#3f4a4d">5 trap Qs</text>
+      <text x="80" y="87" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#3f4a4d">15 real Qs +</text>
+      <text x="80" y="99" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#3f4a4d">5 trap Qs</text>
 
       <line x1="136" y1="79" x2="156" y2="79" stroke="#5d686b" stroke-width="1.4" />
       <polygon points="156,79 149,75 149,83" fill="#5d686b" />
 
       <rect x="158" y="48" width="112" height="62" rx="4" fill="#f6f4ee" stroke="#5d686b" />
       <text x="214" y="72" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#1e2426">Copilot v4</text>
-      <text x="214" y="87" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#5d686b">Logs trace,</text>
-      <text x="214" y="99" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#5d686b">tokens &amp; time</text>
+      <text x="214" y="87" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#5d686b">Logs trace,</text>
+      <text x="214" y="99" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#5d686b">tokens &amp; time</text>
 
       <line x1="270" y1="79" x2="290" y2="79" stroke="#5d686b" stroke-width="1.4" />
       <polygon points="290,79 283,75 283,83" fill="#5d686b" />
 
       <rect x="292" y="48" width="116" height="62" rx="4" fill="#ecf5f4" stroke="#0f5f5e" />
       <text x="350" y="72" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#0f5f5e">Code Checks</text>
-      <text x="350" y="87" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#3f4a4d">Valid citation?</text>
-      <text x="350" y="99" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#3f4a4d">Free &amp; instant</text>
+      <text x="350" y="87" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#3f4a4d">Valid citation?</text>
+      <text x="350" y="99" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#3f4a4d">Free &amp; instant</text>
 
       <line x1="408" y1="79" x2="428" y2="79" stroke="#5d686b" stroke-width="1.4" />
       <polygon points="428,79 421,75 421,83" fill="#5d686b" />
 
       <rect x="430" y="48" width="112" height="62" rx="4" fill="#fcf3eb" stroke="#8f4717" />
       <text x="486" y="72" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#8f4717">LLM Judge</text>
-      <text x="486" y="87" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#3f4a4d">temp = 0 rubric</text>
-      <text x="486" y="99" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#3f4a4d">Scores 1 to 5</text>
+      <text x="486" y="87" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#3f4a4d">temp = 0 rubric</text>
+      <text x="486" y="99" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#3f4a4d">Scores 1 to 5</text>
 
       <line x1="542" y1="79" x2="562" y2="79" stroke="#5d686b" stroke-width="1.4" />
       <polygon points="562,79 555,75 555,83" fill="#5d686b" />
 
       <rect x="564" y="48" width="92" height="62" rx="4" fill="#0f5f5e" />
       <text x="610" y="72" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#fff">Scorecard</text>
-      <text x="610" y="87" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#e6f2f1">Pass %, $</text>
-      <text x="610" y="99" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#e6f2f1">&amp; latency</text>
+      <text x="610" y="87" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#e6f2f1">Pass %, $</text>
+      <text x="610" y="99" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#e6f2f1">&amp; latency</text>
     </svg>
     <figcaption><strong>Figure 5.1.</strong> Always run cheap code checks (citation validity, refusal regex, latency) before spending tokens on an LLM judge.</figcaption>
   </figure>
@@ -111,23 +112,27 @@ export type TraceRecord = {
 
 export function logTrace(t: TraceRecord, dbPath = "copilot.db") {
   const db = new DatabaseSync(dbPath);
-  db.exec(`CREATE TABLE IF NOT EXISTS traces (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-    question TEXT NOT NULL, retrieved_json TEXT NOT NULL,
-    answer TEXT, input_tokens INTEGER DEFAULT 0,
-    output_tokens INTEGER DEFAULT 0, cost_usd REAL DEFAULT 0.0,
-    latency_ms INTEGER NOT NULL, status TEXT NOT NULL, error_msg TEXT
-  );`);
-  db.prepare(
-    `INSERT INTO traces (question, retrieved_json, answer, input_tokens,
-     output_tokens, cost_usd, latency_ms, status, error_msg)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    t.question, JSON.stringify(t.retrieved), t.answer,
-    t.inputTokens, t.outputTokens, t.costUsd,
-    t.latencyMs, t.status, t.errorMsg ?? null
-  );
+  try {
+    db.exec(`CREATE TABLE IF NOT EXISTS traces (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      question TEXT NOT NULL, retrieved_json TEXT NOT NULL,
+      answer TEXT, input_tokens INTEGER DEFAULT 0,
+      output_tokens INTEGER DEFAULT 0, cost_usd REAL DEFAULT 0.0,
+      latency_ms INTEGER NOT NULL, status TEXT NOT NULL, error_msg TEXT
+    );`);
+    db.prepare(
+      `INSERT INTO traces (question, retrieved_json, answer, input_tokens,
+       output_tokens, cost_usd, latency_ms, status, error_msg)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      t.question, JSON.stringify(t.retrieved), t.answer,
+      t.inputTokens, t.outputTokens, t.costUsd,
+      t.latencyMs, t.status, t.errorMsg ?? null
+    );
+  } finally {
+    db.close();
+  }
 }</pre>
     </div>
 
@@ -151,28 +156,31 @@ def log_trace(
     db_path: str = "copilot.db",
 ) -&gt; None:
     conn = sqlite3.connect(db_path)
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS traces (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            question TEXT NOT NULL, retrieved_json TEXT NOT NULL,
-            answer TEXT, input_tokens INTEGER DEFAULT 0,
-            output_tokens INTEGER DEFAULT 0, cost_usd REAL DEFAULT 0.0,
-            latency_ms INTEGER NOT NULL, status TEXT NOT NULL, error_msg TEXT
-        )
-    """)
-    conn.execute(
-        "INSERT INTO traces (question, retrieved_json, answer, input_tokens, "
-        "output_tokens, cost_usd, latency_ms, status, error_msg) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (
-            question, json.dumps(retrieved), answer,
-            input_tokens, output_tokens, cost_usd,
-            latency_ms, status, error_msg,
-        ),
-    )
-    conn.commit()
-    conn.close()</pre>
+    try:
+        with conn:
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS traces (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                    question TEXT NOT NULL, retrieved_json TEXT NOT NULL,
+                    answer TEXT, input_tokens INTEGER DEFAULT 0,
+                    output_tokens INTEGER DEFAULT 0, cost_usd REAL DEFAULT 0.0,
+                    latency_ms INTEGER NOT NULL, status TEXT NOT NULL,
+                    error_msg TEXT
+                )
+            """)
+            conn.execute(
+                "INSERT INTO traces (question, retrieved_json, answer, "
+                "input_tokens, output_tokens, cost_usd, latency_ms, status, "
+                "error_msg) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    question, json.dumps(retrieved), answer,
+                    input_tokens, output_tokens, cost_usd,
+                    latency_ms, status, error_msg,
+                ),
+            )
+    finally:
+        conn.close()</pre>
     </div>
   </div>
 
@@ -195,7 +203,7 @@ def log_trace(
 
   <div class="hint-strip">
     <div class="hint-label">Hint (flip page to read)</div>
-    <div class="hint-flipped">Use try/finally (or try/except + re-raise) so log_trace runs even when the LLM request throws. SQL: SELECT AVG(latency_ms), SUM(cost_usd) FROM traces;</div>
+    <div class="hint-flipped">Use try/finally (or try/except + re-raise) so log_trace runs even when the LLM request throws. For the last 20 rows, wrap SELECT latency_ms, cost_usd FROM traces ORDER BY id DESC LIMIT 20 in an outer AVG/SUM query.</div>
   </div>
 
   <!-- SPRINT 4.2 -->
@@ -209,7 +217,7 @@ def log_trace(
   </div>
 
   <p>
-    An <strong>eval</strong> (automated evaluation) is a unit test for an AI app. You start with a small <strong>golden set</strong>: 15 real questions whose answers live inside your notes, plus 5 <strong>unanswerable traps</strong> where the right reply is "I do not know from your notes."
+    An <strong>eval</strong> (automated evaluation) is a unit test for an AI app. You start with a small <strong>golden set</strong>: 15 real questions whose answers live inside your notes, plus 5 <strong>unanswerable traps</strong> where the right reply is "I do not know from your notes" (start smaller with 8 + 2 in the exercise below).
   </p>
 
   <div class="callout warn">
@@ -228,10 +236,14 @@ import { rawChat } from "./llmClient";
 const JudgeSchema = z.object({
   faithful: z.number().int().min(1).max(5),
   complete: z.number().int().min(1).max(5),
-  pass: z.boolean(),
+  pass: z.boolean(), // Python uses 'passed' since 'pass' is a keyword.
   reason: z.string().max(240),
 });
 export type JudgeVerdict = z.infer&lt;typeof JudgeSchema&gt;;
+
+function stripFences(text: string): string {
+  return text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+}
 
 export function checkCitations(answer: string, allowed: string[]): boolean {
   const tags = [...answer.matchAll(/\[([^\]]+#\d+)\]/g)].map((m) =&gt; m[1]);
@@ -252,9 +264,10 @@ export async function judgeAnswer(
     messages: [
       {
         role: "system",
-        content: "Grade strictly as JSON: {faithful:1-5, complete:1-5, "
-          + "pass:boolean, reason:string}. Score faithful=1 if any claim "
-          + "is missing from Sources. pass=true only if faithful&gt;=4 and complete&gt;=4.",
+        content: 'Grade strictly as JSON: {"faithful":1-5, "complete":1-5, '
+          + '"pass":true, "reason":"brief (&lt;200 chars)"}. Score faithful=1 '
+          + "if any claim is missing from Sources. pass=true only if "
+          + "faithful&gt;=4 and complete&gt;=4.",
       },
       {
         role: "user",
@@ -263,15 +276,22 @@ export async function judgeAnswer(
       },
     ],
   });
-  const text = res.choices[0].message.content ?? "{}";
-  return JudgeSchema.parse(JSON.parse(text));
+  const text = stripFences(res.choices[0].message.content ?? "{}");
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    throw new Error(`Judge returned invalid JSON: ${text.slice(0, 120)}`);
+  }
+  const verdict = JudgeSchema.parse(raw);
+  // Enforce the pass rule in code instead of trusting LLM arithmetic.
+  return { ...verdict, pass: verdict.faithful &gt;= 4 &amp;&amp; verdict.complete &gt;= 4 };
 }</pre>
     </div>
 
     <div class="code-card py">
       <div class="code-head"><span>Python 3.9+ · Deterministic Check + LLM Judge</span><span class="code-file">evals.py</span></div>
-      <pre>import json
-import re
+      <pre>import re
 from typing import List
 from pydantic import BaseModel, Field
 from llm_client import raw_chat
@@ -280,8 +300,13 @@ from llm_client import raw_chat
 class JudgeVerdict(BaseModel):
     faithful: int = Field(ge=1, le=5)
     complete: int = Field(ge=1, le=5)
-    passed: bool
+    passed: bool  # 'pass' is a reserved keyword in Python
     reason: str = Field(max_length=240)
+
+
+def strip_fences(text: str) -&gt; str:
+    cleaned = re.sub(r"^```(?:json)?\s*", "", text.strip(), flags=re.I)
+    return re.sub(r"\s*```$", "", cleaned)
 
 
 def check_citations(answer: str, allowed: List[str]) -&gt; bool:
@@ -302,9 +327,10 @@ def judge_answer(
             {
                 "role": "system",
                 "content": (
-                    "Grade strictly as JSON: {faithful:1-5, complete:1-5, "
-                    "passed:bool, reason:str}. Score faithful=1 if any claim "
-                    "is not in Sources. passed=true only if faithful>=4 and complete>=4."
+                    'Grade strictly as JSON: {"faithful":1-5, "complete":1-5, '
+                    '"passed":true, "reason":"brief (&lt;200 chars)"}. Score '
+                    "faithful=1 if any claim is missing from Sources. "
+                    "passed=true only if faithful&gt;=4 and complete&gt;=4."
                 ),
             },
             {
@@ -316,8 +342,11 @@ def judge_answer(
             },
         ],
     })
-    raw = res["choices"][0]["message"]["content"] or "{}"
-    return JudgeVerdict.model_validate_json(raw)</pre>
+    raw = strip_fences(res["choices"][0]["message"]["content"] or "{}")
+    verdict = JudgeVerdict.model_validate_json(raw)
+    # Enforce the pass rule in code instead of trusting LLM arithmetic.
+    verdict.passed = verdict.faithful &gt;= 4 and verdict.complete &gt;= 4
+    return verdict</pre>
     </div>
   </div>
 
@@ -374,12 +403,20 @@ export function checkDailyBudget(
   dbPath = "copilot.db"
 ): { allowed: boolean; spentUsd: number } {
   const db = new DatabaseSync(dbPath);
-  const row = db.prepare(
-    "SELECT COALESCE(SUM(cost_usd), 0) AS total "
-    + "FROM traces WHERE date(created_at) = date('now')"
-  ).get() as { total: number };
-  const spent = Number(row.total ?? 0);
-  return { allowed: spent &lt; maxDailyUsd, spentUsd: spent };
+  try {
+    const exists = db.prepare(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'traces'"
+    ).get();
+    if (!exists) return { allowed: true, spentUsd: 0 };
+    const row = db.prepare(
+      "SELECT COALESCE(SUM(cost_usd), 0) AS total "
+      + "FROM traces WHERE date(created_at) = date('now')"
+    ).get() as { total: number };
+    const spent = Number(row.total ?? 0);
+    return { allowed: spent &lt; maxDailyUsd, spentUsd: spent };
+  } finally {
+    db.close();
+  }
 }
 
 export async function fetchWithTimeout(url: string, init: RequestInit, ms = 15000) {
@@ -388,8 +425,9 @@ export async function fetchWithTimeout(url: string, init: RequestInit, ms = 1500
     </div>
 
     <div class="code-card py">
-      <div class="code-head"><span>Python 3.9+ · Daily Budget Check</span><span class="code-file">guardrails.py</span></div>
+      <div class="code-head"><span>Python 3.9+ · Daily Budget Check + Timeout</span><span class="code-file">guardrails.py</span></div>
       <pre>import sqlite3
+import urllib.request
 from typing import Tuple
 
 
@@ -398,13 +436,24 @@ def check_daily_budget(
     db_path: str = "copilot.db",
 ) -&gt; Tuple[bool, float]:
     conn = sqlite3.connect(db_path)
-    row = conn.execute(
-        "SELECT COALESCE(SUM(cost_usd), 0.0) FROM traces "
-        "WHERE date(created_at) = date('now')"
-    ).fetchone()
-    conn.close()
+    try:
+        exists = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'traces'"
+        ).fetchone()
+        if not exists:
+            return (True, 0.0)
+        row = conn.execute(
+            "SELECT COALESCE(SUM(cost_usd), 0.0) FROM traces "
+            "WHERE date(created_at) = date('now')"
+        ).fetchone()
+    finally:
+        conn.close()
     spent = float(row[0] or 0.0)
-    return (spent &lt; max_daily_usd, spent)</pre>
+    return (spent &lt; max_daily_usd, spent)
+
+
+def urlopen_with_timeout(req: urllib.request.Request, timeout_s: float = 15.0):
+    return urllib.request.urlopen(req, timeout=timeout_s)</pre>
     </div>
   </div>
 
@@ -422,8 +471,8 @@ def check_daily_budget(
     </div>
     <ul class="checklist">
       <li><span class="chk-box"></span><span>Add <code>max_tokens: 450</code> and a 15-second timeout to your chat wrapper.</span></li>
-      <li><span class="chk-box"></span><span>Add a Zod/Pydantic cap of <code>max_length = 600</code> characters on incoming user questions.</span></li>
-      <li><span class="chk-box"></span><span>Run <code>checkDailyBudget(0.0001)</code> after logging one trace and confirm your endpoint returns HTTP <code>429</code> and logs <code>status = 'budget_blocked'</code>.</span></li>
+      <li><span class="chk-box"></span><span>Add a Zod <code>.max(600)</code> / Pydantic <code>max_length=600</code> cap on incoming user questions.</span></li>
+      <li><span class="chk-box"></span><span>Run <code>checkDailyBudget(0.0001)</code> after logging one trace (with <code>cost_usd &gt; 0.0001</code>, e.g. <code>0.001</code> if testing locally) and confirm your endpoint returns HTTP <code>429</code> and logs <code>status = 'budget_blocked'</code>.</span></li>
     </ul>
   </div>
 

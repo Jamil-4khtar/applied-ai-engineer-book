@@ -46,8 +46,8 @@
 
   <div class="code-card sh">
     <div class="code-head"><span>Terminal</span><span class="code-file">Install Zod &amp; tsx in docs-copilot/</span></div>
-    <pre>mkdir docs-copilot &amp;&amp; cd docs-copilot
-mkdir notes
+    <pre># Create folders if needed (Windows cmd: run mkdir without -p)
+mkdir -p docs-copilot/notes &amp;&amp; cd docs-copilot
 npm init -y
 npm install zod
 npm install -D typescript tsx @types/node</pre>
@@ -88,7 +88,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 class ChatRequest(BaseModel):
-    question: str = Field(min_length=3)
+    question: str = Field(min_length=3)  # Sprint 0.2 adds .strip()
     max_results: int = Field(default=3, ge=1, le=10)
     mode: Literal["fast", "strict"] = "strict"
 
@@ -108,7 +108,7 @@ print("VALID:", req.model_dump())</pre>
     </div>
     <ul class="checklist">
       <li><span class="chk-box"></span><span>Run <code>npx tsx schemas.ts</code> and inspect both <code>VALID</code> and <code>REJECTED</code> output.</span></li>
-      <li><span class="chk-box"></span><span>Create <code>NoteMetaSchema</code> with: <code>id</code> (non-empty string), <code>title</code> (string), <code>tags</code> (array of strings, default empty array), and <code>updatedAt</code> (optional string).</span></li>
+      <li><span class="chk-box"></span><span>Create <code>NoteMetaSchema</code> with: <code>id</code> (non-empty string), <code>title</code> (non-empty string), <code>tags</code> (array of strings, default empty array), and <code>updatedAt</code> (optional string).</span></li>
       <li><span class="chk-box"></span><span>Add a test that passes <code>tags: "not-an-array"</code> and prints the exact Zod field path that failed.</span></li>
       <li><span class="chk-box"></span><span>Export the inferred type <code>NoteMeta</code> using <code>z.infer</code>.</span></li>
     </ul>
@@ -190,14 +190,14 @@ print("VALID:", req.model_dump())</pre>
   <div class="code-card sh">
     <div class="code-head"><span>Terminal</span><span class="code-file">Create .venv &amp; install Pydantic, FastAPI, Uvicorn, httpx</span></div>
     <pre>python3 -m venv .venv
-source .venv/bin/activate
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install pydantic fastapi uvicorn httpx python-dotenv</pre>
   </div>
 
   <div class="dual-code">
     <div class="code-card py">
       <div class="code-head"><span>Python 3.9+ · Worked Example</span><span class="code-file">schemas.py</span></div>
-      <pre>from typing import List, Literal, Optional
+      <pre>from typing import Literal
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
 
@@ -249,7 +249,7 @@ const back = JSON.parse(text);
     </div>
     <ul class="checklist">
       <li><span class="chk-box"></span><span>Activate <code>.venv</code> and run <code>python3 schemas.py</code>. Read the structured error list printed by <code>err.errors()</code>.</span></li>
-      <li><span class="chk-box"></span><span>Mirror Sprint 0.1 by writing <code>NoteMeta</code> in Python with <code>id</code>, <code>title</code>, <code>tags: List[str] = Field(default_factory=list)</code>, and <code>updated_at: Optional[str] = None</code>.</span></li>
+      <li><span class="chk-box"></span><span>Mirror Sprint 0.1 by writing <code>NoteMeta</code> in Python with <code>id</code> (non-empty string), <code>title</code> (non-empty string), <code>tags: List[str] = Field(default_factory=list)</code>, and <code>updated_at: Optional[str] = None</code>.</span></li>
       <li><span class="chk-box"></span><span>Validate one JSON string using <code>NoteMeta.model_validate_json(...)</code> instead of a dict.</span></li>
       <li><span class="chk-box"></span><span>Notice why we wrote <code>default_factory=list</code> instead of <code>default=[]</code> (ask your Socratic tutor why mutable defaults are dangerous in Python!).</span></li>
     </ul>
@@ -262,7 +262,7 @@ const back = JSON.parse(text);
 
   <div class="hint-strip">
     <div class="hint-label">Hint (flip page to read)</div>
-    <div class="hint-flipped">Import List and Optional from typing (not str | None on Python 3.9). Use json.dumps or model_validate_json('{"id":"1","title":"Test"}').</div>
+    <div class="hint-flipped">Import List and Optional from typing (not str | None on Python 3.9). Call NoteMeta.model_validate_json('{"id":"1","title":"Test"}') (or pass json.dumps(my_dict) into it).</div>
   </div>
 
   <!-- SPRINT 0.3 -->
@@ -287,22 +287,23 @@ const back = JSON.parse(text);
 
   <figure class="diagram">
     <svg viewBox="0 0 680 156" role="img" aria-label="Comparison between normal HTTP request and Server-Sent Events streaming">
+      <title>Normal HTTP request waiting for the entire answer versus SSE streaming chunks immediately</title>
       <rect x="8" y="8" width="664" height="140" rx="6" fill="#fffdf9" stroke="#d9d4c9" />
       <!-- Left: Normal HTTP -->
       <rect x="24" y="24" width="300" height="108" rx="4" fill="#f6f4ee" stroke="#d9d4c9" />
       <text x="38" y="44" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#5d686b">NORMAL HTTP (WAIT FOR EVERYTHING)</text>
       <text x="38" y="66" font-family="system-ui, sans-serif" font-size="10" fill="#1e2426">Browser ── POST /ask ─────────► Server</text>
       <rect x="38" y="76" width="212" height="18" rx="3" fill="#e5e1d8" />
-      <text x="144" y="89" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#5d686b">Spinner... waiting 6 seconds...</text>
+      <text x="144" y="89" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#3f4a4d">Spinner... waiting 8 seconds...</text>
       <text x="38" y="114" font-family="system-ui, sans-serif" font-size="10" fill="#1e2426">Browser ◄── entire answer ────── Server</text>
 
       <!-- Right: SSE Streaming -->
       <rect x="356" y="24" width="300" height="108" rx="4" fill="#ecf5f4" stroke="#9ec4c2" />
       <text x="370" y="44" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#0f5f5e">SSE STREAM (WORDS AS THEY ARRIVE)</text>
-      <text x="370" y="66" font-family="system-ui, sans-serif" font-size="10" fill="#1e2426">Browser ── POST /ask ─────────► Server</text>
-      <text x="370" y="84" font-family="ui-monospace, monospace" font-size="9.5" fill="#0f5f5e">◄ data: {"delta":"RAG "} \n\n</text>
-      <text x="370" y="100" font-family="ui-monospace, monospace" font-size="9.5" fill="#0f5f5e">◄ data: {"delta":"means "} \n\n</text>
-      <text x="370" y="116" font-family="ui-monospace, monospace" font-size="9.5" fill="#0f5f5e">◄ data: [DONE] \n\n</text>
+      <text x="370" y="66" font-family="system-ui, sans-serif" font-size="10" fill="#1e2426">Browser ── POST /ask/stream ──► Server</text>
+      <text x="370" y="84" font-family="ui-monospace, monospace" font-size="9.5" fill="#0f5f5e">◄ data: {"delta":"RAG "}\n\n</text>
+      <text x="370" y="100" font-family="ui-monospace, monospace" font-size="9.5" fill="#0f5f5e">◄ data: {"delta":"means "}\n\n</text>
+      <text x="370" y="116" font-family="ui-monospace, monospace" font-size="9.5" fill="#0f5f5e">◄ data: [DONE]\n\n</text>
     </svg>
     <figcaption><strong>Figure 1.1.</strong> Normal HTTP buffers the whole answer. SSE pushes each chunk immediately over one open connection.</figcaption>
   </figure>
@@ -338,6 +339,7 @@ async def ask_stream(req: ChatRequest) -&gt; StreamingResponse:
     return StreamingResponse(
         fake_word_stream(req.question),
         media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache"},
     )</pre>
     </div>
 
@@ -367,8 +369,8 @@ const server = http.createServer(async (req, res) =&gt; {
     "Cache-Control": "no-cache",
     "Connection": "keep-alive",
   });
-  const words = `You asked: ${parsed.data.question} — TS stream OK!`.split(" ");
-  for (const w of words) {
+  const msg = `You asked: ${parsed.data.question} — TS stream OK!`;
+  for (const w of msg.split(/\s+/)) {
     res.write(`data: ${JSON.stringify({ delta: w + " " })}\n\n`);
     await sleep(120);
   }
@@ -395,13 +397,13 @@ server.listen(3001, () =&gt; console.log("Copilot v0 on :3001"));</pre>
 
   <div class="code-card sh">
     <div class="code-head"><span>Terminal</span><span class="code-file">Start &amp; test either server</span></div>
-    <pre># Python (FastAPI) on port 8000:
+    <pre># Python (FastAPI) on :8000 (then run curl in a second terminal):
 uvicorn server:app --reload --port 8000
 curl -N -X POST http://localhost:8000/ask/stream \
   -H "Content-Type: application/json" \
   -d '{"question":"What is streaming?"}'
 
-# TypeScript (Node) on port 3001:
+# TypeScript (Node) on :3001 (then run curl in a second terminal):
 npx tsx server.ts
 curl -N -X POST http://localhost:3001/ask/stream \
   -H "Content-Type: application/json" \
@@ -428,14 +430,14 @@ curl -N -X POST http://localhost:3001/ask/stream \
 
   <div class="hint-strip">
     <div class="hint-label">Hint (flip page to read)</div>
-    <div class="hint-flipped">JSON.parse throws synchronously on bad syntax. Wrap it in try/catch and return res.writeHead(400) before calling safeParse. Check req.url === "/health" && req.method === "GET".</div>
+    <div class="hint-flipped">JSON.parse throws synchronously on bad syntax. Wrap it in try/catch and return res.writeHead(400, { "Content-Type": "application/json" }).end(JSON.stringify({ error: "Invalid JSON" })) before calling safeParse. Check req.url === "/health" &amp;&amp; req.method === "GET".</div>
   </div>
 
   <div class="exit-box">
     <p class="exit-box-title">Phase 0 Exit Check (Ready for Phase 1?)</p>
     <ul class="checklist">
       <li><span class="chk-box"></span><span>I can explain why TypeScript types disappear at runtime and why Zod/Pydantic still matter.</span></li>
-      <li><span class="chk-box"></span><span>I ran both a FastAPI stream and a Node HTTP stream and saw <code>data: ... \n\n</code> events live.</span></li>
+      <li><span class="chk-box"></span><span>I ran both a FastAPI stream and a Node HTTP stream and saw <code>data: ...\n\n</code> events live.</span></li>
       <li><span class="chk-box"></span><span>My server rejects broken JSON cleanly without crashing.</span></li>
     </ul>
   </div>

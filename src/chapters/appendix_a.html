@@ -40,7 +40,7 @@
       </tr>
       <tr>
         <td>Parse JSON string</td>
-        <td><code>S.safeParse(JSON.parse(raw))</code></td>
+        <td><code>try { S.safeParse(JSON.parse(raw)) }</code></td>
         <td><code>M.model_validate_json(raw)</code></td>
       </tr>
       <tr>
@@ -109,12 +109,12 @@
       <tr>
         <td><code>401 Unauthorized</code></td>
         <td><code>.env</code> not loaded or bad key</td>
-        <td>Print <code>Boolean(key)</code> (never the key itself!)</td>
+        <td>Print <code>Boolean(key)</code> / <code>bool(key)</code> (never the key!)</td>
       </tr>
       <tr>
         <td><code>404 Not Found</code> on AI call</td>
-        <td>Missing <code>/v1</code> or wrong model name</td>
-        <td>Confirm <code>AI_BASE_URL</code> ends in <code>/v1</code></td>
+        <td>Wrong base path or model name</td>
+        <td>Check <code>AI_BASE_URL</code> (e.g. <code>/v1</code>, <code>/v1beta/openai</code>; no trailing <code>/</code>)</td>
       </tr>
       <tr>
         <td><code>JSON.parse</code> SyntaxError</td>
@@ -124,7 +124,7 @@
       <tr>
         <td><code>400</code> on tool turn 2</td>
         <td>Missing assistant <code>tool_calls</code> msg</td>
-        <td>Push assistant message BEFORE <code>role:"tool"</code></td>
+        <td>Push assistant msg BEFORE <code>role:"tool"</code>; match <code>tool_call_id</code></td>
       </tr>
       <tr>
         <td><code>fts5: syntax error</code></td>
@@ -133,7 +133,7 @@
       </tr>
       <tr>
         <td><code>curl</code> shows stream all at once</td>
-        <td>Output buffering in terminal</td>
+        <td>Output buffering in <code>curl</code></td>
         <td>Add <code>-N</code> flag: <code>curl -N ...</code></td>
       </tr>
       <tr>
@@ -192,7 +192,7 @@
   </table>
 
   <h3 class="sub-title">Personal Notes &amp; Ideas for Next Projects</h3>
-  <table class="log-table">
+  <table class="log-table" aria-label="Personal notes">
     <tbody>
       <tr><td style="height: 36px;"></td></tr>
       <tr><td style="height: 36px;"></td></tr>

@@ -31,8 +31,9 @@
   </p>
 
   <figure class="diagram">
-    <svg viewBox="0 0 680 154" role="img" aria-label="Comparison between a fixed workflow pipeline and a bounded agent loop">
-      <rect x="8" y="8" width="664" height="138" rx="6" fill="#fffdf9" stroke="#d9d4c9" />
+    <svg viewBox="0 0 680 176" role="img" aria-label="Comparison between a fixed workflow pipeline and a bounded agent loop">
+      <title>Workflows vs. Bounded Agent Loop</title>
+      <rect x="8" y="8" width="664" height="160" rx="6" fill="#fffdf9" stroke="#d9d4c9" />
       <!-- Top: Workflow -->
       <text x="26" y="34" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#1f5476">FIXED WORKFLOW (PREDICTABLE, CHEAP, DEFAULT CHOICE)</text>
       <rect x="26" y="46" width="132" height="32" rx="4" fill="#edf4f9" stroke="#1f5476" />
@@ -51,18 +52,28 @@
       <text x="595" y="66" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#fff">Final Answer</text>
 
       <!-- Bottom: Bounded Agent -->
-      <text x="26" y="102" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#8f4717">BOUNDED AGENT LOOP (WHEN STEPS ARE UNKNOWN)</text>
-      <rect x="26" y="110" width="140" height="26" rx="4" fill="#fcf3eb" stroke="#8f4717" />
-      <text x="96" y="127" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#1e2426">Think → Pick Tool</text>
-      <line x1="166" y1="123" x2="198" y2="123" stroke="#8f4717" stroke-width="1.4" />
-      <polygon points="198,123 191,119 191,127" fill="#8f4717" />
-      <rect x="200" y="110" width="150" height="26" rx="4" fill="#fcf3eb" stroke="#8f4717" />
-      <text x="275" y="127" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#1e2426">Run Guarded Tool</text>
-      <line x1="350" y1="123" x2="382" y2="123" stroke="#8f4717" stroke-width="1.4" />
-      <polygon points="382,123 375,119 375,127" fill="#8f4717" />
-      <rect x="384" y="110" width="156" height="26" rx="4" fill="#f6f4ee" stroke="#5d686b" />
-      <text x="462" y="127" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#1e2426">Check: maxSteps / repeat?</text>
-      <text x="556" y="127" font-family="system-ui, sans-serif" font-size="9.5" font-weight="700" fill="#0f5f5e">Stop or Reply</text>
+      <text x="26" y="100" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#8f4717">BOUNDED AGENT LOOP (WHEN STEPS ARE UNKNOWN)</text>
+      <rect x="26" y="109" width="136" height="28" rx="4" fill="#fcf3eb" stroke="#8f4717" />
+      <text x="94" y="127" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#1e2426">Think → Pick Tool</text>
+      <line x1="162" y1="123" x2="192" y2="123" stroke="#8f4717" stroke-width="1.4" />
+      <polygon points="192,123 185,119 185,127" fill="#8f4717" />
+      <rect x="194" y="109" width="144" height="28" rx="4" fill="#fcf3eb" stroke="#8f4717" />
+      <text x="266" y="127" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#1e2426">Run Guarded Tool</text>
+      <line x1="338" y1="123" x2="368" y2="123" stroke="#8f4717" stroke-width="1.4" />
+      <polygon points="368,123 361,119 361,127" fill="#8f4717" />
+      <rect x="370" y="109" width="160" height="28" rx="4" fill="#f6f4ee" stroke="#5d686b" />
+      <text x="450" y="127" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#1e2426">Done, maxSteps, or repeat?</text>
+      <!-- Yes -> Stop / Reply -->
+      <line x1="530" y1="123" x2="562" y2="123" stroke="#0f5f5e" stroke-width="1.4" />
+      <polygon points="562,123 555,119 555,127" fill="#0f5f5e" />
+      <text x="546" y="117" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" font-weight="700" fill="#0f5f5e">Yes</text>
+      <rect x="564" y="109" width="88" height="28" rx="4" fill="#0f5f5e" />
+      <text x="608" y="127" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" font-weight="700" fill="#fff">Stop / Reply</text>
+      <!-- Loop-back arrow: No -> next step -->
+      <path d="M450 137 L450 154 L94 154 L94 139" stroke="#8f4717" stroke-width="1.3" stroke-dasharray="4,3" fill="none" />
+      <polygon points="94,137 90,144 98,144" fill="#8f4717" />
+      <rect x="224" y="145" width="92" height="15" rx="2" fill="#fffdf9" />
+      <text x="270" y="156" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" font-weight="700" fill="#8f4717">No → loop again</text>
     </svg>
     <figcaption><strong>Figure 4.1.</strong> Start with a fixed workflow. Add an agent loop only when the model truly needs to explore or retry.</figcaption>
   </figure>
@@ -131,7 +142,7 @@ def check_guardrail(
     </div>
     <ul class="checklist">
       <li><span class="chk-box"></span><span>Connect <code>hybridSearch</code> as a tool inside your Phase 1 loop so your agent can search before reading a full file.</span></li>
-      <li><span class="chk-box"></span><span>Add <code>checkGuardrail</code> / <code>check_guardrail</code> with <code>allowlist = {"search_notes", "read_note"}</code>.</span></li>
+      <li><span class="chk-box"></span><span>Add <code>checkGuardrail</code> / <code>check_guardrail</code> with an allowlist containing <code>"search_notes"</code> and <code>"read_note"</code> (<code>new Set([...])</code> in TS, <code>{...}</code> in Python).</span></li>
       <li><span class="chk-box"></span><span>Test passing the exact same tool name and JSON twice in a row and verify the loop stops cleanly.</span></li>
     </ul>
   </div>
@@ -143,7 +154,7 @@ def check_guardrail(
 
   <div class="hint-strip">
     <div class="hint-label">Hint (flip page to read)</div>
-    <div class="hint-flipped">Sort keys in JSON.stringify or json.dumps(..., sort_keys=True) before building sig so {"a":1,"b":2} matches {"b":2,"a":1}.</div>
+    <div class="hint-flipped">Sort object keys before calling JSON.stringify (or use json.dumps(..., sort_keys=True) in Python) so {"a":1,"b":2} matches {"b":2,"a":1}.</div>
   </div>
 
   <!-- SPRINT 3.2 -->
@@ -202,7 +213,9 @@ export class MemoryStore {
     this.db = new DatabaseSync(dbPath);
     this.db.exec(`
       PRAGMA foreign_keys = ON;
-      CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+      CREATE TABLE IF NOT EXISTS sessions (
+        id TEXT PRIMARY KEY, created_at TEXT DEFAULT CURRENT_TIMESTAMP
+      );
       CREATE TABLE IF NOT EXISTS messages (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
@@ -211,29 +224,42 @@ export class MemoryStore {
       );
       CREATE TABLE IF NOT EXISTS memories (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        fact_key TEXT UNIQUE NOT NULL, fact_value TEXT NOT NULL
+        fact_key TEXT UNIQUE NOT NULL, fact_value TEXT NOT NULL,
+        updated_at TEXT DEFAULT CURRENT_TIMESTAMP
       );
     `);
   }
   addMessage(sessionId: string, role: string, content: string) {
-    this.db.prepare("INSERT OR IGNORE INTO sessions (id) VALUES (?)").run(sessionId);
-    this.db.prepare("INSERT INTO messages (session_id, role, content) VALUES (?, ?, ?)").run(sessionId, role, content);
+    this.db.exec("BEGIN");
+    try {
+      this.db.prepare("INSERT OR IGNORE INTO sessions (id) VALUES (?)")
+        .run(sessionId);
+      this.db.prepare(
+        "INSERT INTO messages (session_id, role, content) VALUES (?, ?, ?)"
+      ).run(sessionId, role, content);
+      this.db.exec("COMMIT");
+    } catch (err) { this.db.exec("ROLLBACK"); throw err; }
   }
   getRecentMessages(sessionId: string, limit = 10) {
     const rows = this.db.prepare(
-      "SELECT role, content FROM messages WHERE session_id = ? ORDER BY id DESC LIMIT ?"
-    ).all(sessionId, limit) as { role: string; content: string }[];
+      "SELECT role, content FROM messages "
+      + "WHERE session_id = ? ORDER BY id DESC LIMIT ?"
+    ).all(sessionId, Math.max(0, limit)) as { role: string; content: string }[];
     return rows.reverse(); // oldest -&gt; newest for the LLM
   }
   saveFact(key: string, value: string) {
     this.db.prepare(
       "INSERT INTO memories (fact_key, fact_value) VALUES (?, ?) "
-      + "ON CONFLICT(fact_key) DO UPDATE SET fact_value = excluded.fact_value"
+      + "ON CONFLICT(fact_key) DO UPDATE SET "
+      + "fact_value = excluded.fact_value, updated_at = CURRENT_TIMESTAMP"
     ).run(key, value);
   }
-  listFacts() {
-    return this.db.prepare("SELECT fact_key, fact_value FROM memories").all() as { fact_key: string; fact_value: string }[];
+  listFacts(): { key: string; value: string }[] {
+    const rows = this.db.prepare("SELECT fact_key, fact_value FROM memories")
+      .all() as { fact_key: string; fact_value: string }[];
+    return rows.map((r) =&gt; ({ key: r.fact_key, value: r.fact_value }));
   }
+  close() { this.db.close(); }
 }</pre>
     </div>
 
@@ -260,36 +286,46 @@ class MemoryStore:
             );
             CREATE TABLE IF NOT EXISTS memories (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                fact_key TEXT UNIQUE NOT NULL, fact_value TEXT NOT NULL
+                fact_key TEXT UNIQUE NOT NULL, fact_value TEXT NOT NULL,
+                updated_at TEXT DEFAULT CURRENT_TIMESTAMP
             );
         """)
 
     def add_message(self, session_id: str, role: str, content: str) -&gt; None:
-        self.conn.execute("INSERT OR IGNORE INTO sessions (id) VALUES (?)", (session_id,))
-        self.conn.execute(
-            "INSERT INTO messages (session_id, role, content) VALUES (?, ?, ?)",
-            (session_id, role, content),
-        )
-        self.conn.commit()
+        with self.conn:
+            self.conn.execute(
+                "INSERT OR IGNORE INTO sessions (id) VALUES (?)", (session_id,)
+            )
+            self.conn.execute(
+                "INSERT INTO messages (session_id, role, content) VALUES (?, ?, ?)",
+                (session_id, role, content),
+            )
 
-    def get_recent_messages(self, session_id: str, limit: int = 10) -&gt; List[Dict[str, str]]:
+    def get_recent_messages(
+        self, session_id: str, limit: int = 10
+    ) -&gt; List[Dict[str, str]]:
         rows = self.conn.execute(
-            "SELECT role, content FROM messages WHERE session_id = ? ORDER BY id DESC LIMIT ?",
-            (session_id, limit),
+            "SELECT role, content FROM messages "
+            "WHERE session_id = ? ORDER BY id DESC LIMIT ?",
+            (session_id, max(0, limit)),
         ).fetchall()
         return [{"role": r["role"], "content": r["content"]} for r in reversed(rows)]
 
     def save_fact(self, key: str, value: str) -&gt; None:
-        self.conn.execute(
-            "INSERT INTO memories (fact_key, fact_value) VALUES (?, ?) "
-            "ON CONFLICT(fact_key) DO UPDATE SET fact_value = excluded.fact_value",
-            (key, value),
-        )
-        self.conn.commit()
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO memories (fact_key, fact_value) VALUES (?, ?) "
+                "ON CONFLICT(fact_key) DO UPDATE SET "
+                "fact_value = excluded.fact_value, updated_at = CURRENT_TIMESTAMP",
+                (key, value),
+            )
 
     def list_facts(self) -&gt; List[Dict[str, str]]:
-        rows = self.conn.execute("SELECT fact_key, fact_value FROM memories").fetchall()
-        return [{"key": r["fact_key"], "value": r["fact_value"]} for r in rows]</pre>
+        rows = self.conn.execute("SELECT fact_key, fact_value FROM memories")
+        return [{"key": r["fact_key"], "value": r["fact_value"]} for r in rows]
+
+    def close(self) -&gt; None:
+        self.conn.close()</pre>
     </div>
   </div>
 
@@ -351,48 +387,56 @@ import { hybridSearch } from "./hybridRag";
 const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
 const send = (msg: object) =&gt; process.stdout.write(JSON.stringify(msg) + "\n");
 
-rl.on("line", async (line) =&gt; {
-  if (!line.trim()) return;
-  let req: any;
-  try { req = JSON.parse(line); } catch {
-    console.error("Invalid JSON line ignored");
-    return;
-  }
-  const { id, method, params } = req;
-  if (method === "notifications/initialized") return; // notification: no reply!
-
-  if (method === "initialize") {
-    send({
-      jsonrpc: "2.0", id,
-      result: {
+async function main() {
+  for await (const line of rl) {
+    if (!line.trim()) continue;
+    let req: any;
+    try { req = JSON.parse(line); } catch {
+      console.error("Invalid JSON line ignored");
+      continue;
+    }
+    if (!req || typeof req !== "object" || Array.isArray(req)) {
+      console.error("Expected JSON object");
+      continue;
+    }
+    const { id, method, params } = req;
+    if (method === "notifications/initialized") continue; // no reply!
+    if (method === "initialize") {
+      send({ jsonrpc: "2.0", id, result: {
         protocolVersion: "2024-11-05",
         capabilities: { tools: {} },
         serverInfo: { name: "docs-copilot-mcp", version: "0.1.0" },
-      },
-    });
-  } else if (method === "tools/list") {
-    send({
-      jsonrpc: "2.0", id,
-      result: {
-        tools: [{
-          name: "search_notes",
-          description: "Hybrid search over local Markdown notes with citations",
-          inputSchema: {
-            type: "object",
-            properties: { query: { type: "string" } },
-            required: ["query"],
-          },
-        }],
-      },
-    });
-  } else if (method === "tools/call" &amp;&amp; params?.name === "search_notes") {
-    const hits = await hybridSearch(String(params.arguments?.query ?? ""));
-    const text = hits.map((h) =&gt; `[${h.file}#${h.idx}] ${h.content}`).join("\n\n");
-    send({ jsonrpc: "2.0", id, result: { content: [{ type: "text", text }] } });
-  } else if (id !== undefined) {
-    send({ jsonrpc: "2.0", id, error: { code: -32601, message: "Method not found" } });
+      } });
+    } else if (method === "tools/list") {
+      send({ jsonrpc: "2.0", id, result: { tools: [{
+        name: "search_notes",
+        description: "Hybrid search over local Markdown notes with citations",
+        inputSchema: {
+          type: "object",
+          properties: { query: { type: "string" } },
+          required: ["query"],
+        },
+      }] } });
+    } else if (method === "tools/call" &amp;&amp; params?.name === "search_notes") {
+      try {
+        const hits = await hybridSearch(String(params.arguments?.query ?? ""));
+        const text = hits.map((h) =&gt; `[${h.file}#${h.idx}] ${h.content}`)
+          .join("\n\n");
+        send({ jsonrpc: "2.0", id, result: { content: [{ type: "text", text }] } });
+      } catch (err) {
+        console.error("search_notes failed:", err);
+        send({ jsonrpc: "2.0", id, result: {
+          isError: true, content: [{ type: "text", text: `Tool error: ${err}` }],
+        } });
+      }
+    } else if (id !== undefined) {
+      send({ jsonrpc: "2.0", id,
+        error: { code: -32601, message: "Method not found" } });
+    }
   }
-});</pre>
+}
+
+main().catch((err) =&gt; console.error("MCP server error:", err));</pre>
     </div>
 
     <div class="code-card py">
@@ -410,51 +454,52 @@ def send(msg: Dict[str, Any]) -&gt; None:
 
 def main() -&gt; None:
     for line in sys.stdin:
-        if not line.strip():
-            continue
+        if not line.strip(): continue
         try:
             req = json.loads(line)
         except json.JSONDecodeError:
-            sys.stderr.write("Invalid JSON line ignored\n")
-            continue
-
-        req_id = req.get("id")
-        method = req.get("method")
-        params = req.get("params") or {}
-        if method == "notifications/initialized":
-            continue
-
+            sys.stderr.write("Invalid JSON line ignored\n"); continue
+        if not isinstance(req, dict):
+            sys.stderr.write("Expected JSON object\n"); continue
+        req_id, method = req.get("id"), req.get("method")
+        params = req.get("params") if isinstance(req.get("params"), dict) else {}
+        if method == "notifications/initialized": continue
         if method == "initialize":
-            send({
-                "jsonrpc": "2.0", "id": req_id,
-                "result": {
-                    "protocolVersion": "2024-11-05",
-                    "capabilities": {"tools": {}},
-                    "serverInfo": {"name": "docs-copilot-mcp", "version": "0.1.0"},
-                },
-            })
+            send({"jsonrpc": "2.0", "id": req_id, "result": {
+                "protocolVersion": "2024-11-05", "capabilities": {"tools": {}},
+                "serverInfo": {"name": "docs-copilot-mcp", "version": "0.1.0"},
+            }})
         elif method == "tools/list":
-            send({
-                "jsonrpc": "2.0", "id": req_id,
-                "result": {
-                    "tools": [{
-                        "name": "search_notes",
-                        "description": "Hybrid search over local Markdown notes",
-                        "inputSchema": {
-                            "type": "object",
-                            "properties": {"query": {"type": "string"}},
-                            "required": ["query"],
-                        },
-                    }]
+            send({"jsonrpc": "2.0", "id": req_id, "result": {"tools": [{
+                "name": "search_notes",
+                "description": (
+                    "Hybrid search over local Markdown notes with citations"
+                ),
+                "inputSchema": {
+                    "type": "object", "required": ["query"],
+                    "properties": {"query": {"type": "string"}},
                 },
-            })
+            }]}})
         elif method == "tools/call" and params.get("name") == "search_notes":
-            query = str((params.get("arguments") or {}).get("query", ""))
-            hits = hybrid_search(query)
-            text = "\n\n".join(f"[{h['file']}#{h['idx']}] {h['content']}" for h in hits)
-            send({"jsonrpc": "2.0", "id": req_id, "result": {"content": [{"type": "text", "text": text}]}})
+            raw_args = params.get("arguments")
+            args = raw_args if isinstance(raw_args, dict) else {}
+            try:
+                hits = hybrid_search(str(args.get("query", "")))
+                text = "\n\n".join(
+                    f"[{h['file']}#{h['idx']}] {h['content']}" for h in hits
+                )
+                res = {"content": [{"type": "text", "text": text}]}
+                send({"jsonrpc": "2.0", "id": req_id, "result": res})
+            except Exception as err:
+                sys.stderr.write(f"search_notes failed: {err}\n")
+                err_res = {
+                    "isError": True,
+                    "content": [{"type": "text", "text": f"Tool error: {err}"}],
+                }
+                send({"jsonrpc": "2.0", "id": req_id, "result": err_res})
         elif req_id is not None:
-            send({"jsonrpc": "2.0", "id": req_id, "error": {"code": -32601, "message": "Method not found"}})
+            send({"jsonrpc": "2.0", "id": req_id,
+                  "error": {"code": -32601, "message": "Method not found"}})
 
 
 if __name__ == "__main__":
@@ -465,7 +510,7 @@ if __name__ == "__main__":
   <div class="callout scale">
     <p class="callout-title">In Production · When to Adopt the Official MCP SDK</p>
     <p>
-      After writing this 50-line stdio server by hand, you know exactly how MCP works. When you later need remote HTTP/SSE transports, OAuth sign-in, or resource subscriptions, switch to the official <code>@modelcontextprotocol/sdk</code> (TS) or <code>mcp</code> / FastMCP (Python).
+      After writing this compact stdio server by hand, you know exactly how MCP works. When you later need remote HTTP/SSE transports, OAuth sign-in, or resource subscriptions, switch to the official <code>@modelcontextprotocol/sdk</code> (TS) or <code>mcp</code> / FastMCP (Python).
     </p>
   </div>
 

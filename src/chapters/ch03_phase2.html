@@ -19,13 +19,14 @@
 
   <figure class="diagram">
     <svg viewBox="0 0 680 175" role="img" aria-label="Hybrid RAG pipeline combining keyword FTS5 search and vector cosine search with Reciprocal Rank Fusion">
+      <title>Hybrid RAG Search Pipeline</title>
       <rect x="8" y="8" width="664" height="159" rx="6" fill="#fffdf9" stroke="#d9d4c9" />
       <text x="24" y="29" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#0f5f5e" letter-spacing="0.08em">HYBRID RAG SEARCH PIPELINE (SQLITE LOCAL FILE)</text>
 
       <!-- Query -->
       <rect x="24" y="68" width="106" height="44" rx="4" fill="#edf4f9" stroke="#1f5476" stroke-width="1.3" />
       <text x="77" y="87" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#1f5476">User Question</text>
-      <text x="77" y="102" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#3f4a4d">"How do I index?"</text>
+      <text x="77" y="102" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#3f4a4d">"How do I index?"</text>
 
       <!-- Split arrows -->
       <path d="M130 82 L162 60" stroke="#5d686b" stroke-width="1.4" fill="none" />
@@ -36,12 +37,12 @@
       <!-- Top branch: FTS5 -->
       <rect x="166" y="42" width="142" height="40" rx="4" fill="#f6f4ee" stroke="#5c5470" stroke-width="1.2" />
       <text x="237" y="59" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#1e2426">FTS5 Keyword Search</text>
-      <text x="237" y="73" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#5d686b">Exact words &amp; error codes</text>
+      <text x="237" y="73" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#5d686b">Exact words &amp; error codes</text>
 
       <!-- Bottom branch: Vector -->
       <rect x="166" y="102" width="142" height="40" rx="4" fill="#ecf5f4" stroke="#0f5f5e" stroke-width="1.2" />
       <text x="237" y="119" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#0f5f5e">Vector Search</text>
-      <text x="237" y="133" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#5d686b">Meaning &amp; synonyms</text>
+      <text x="237" y="133" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#5d686b">Meaning &amp; synonyms</text>
 
       <!-- Merge arrows -->
       <path d="M308 62 L342 82" stroke="#5d686b" stroke-width="1.4" fill="none" />
@@ -52,7 +53,7 @@
       <!-- RRF -->
       <rect x="346" y="66" width="132" height="48" rx="4" fill="#fcf3eb" stroke="#8f4717" stroke-width="1.3" />
       <text x="412" y="86" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#8f4717">RRF Merge</text>
-      <text x="412" y="101" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9" fill="#3f4a4d">sum 1 / (60 + rank)</text>
+      <text x="412" y="101" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#3f4a4d">sum 1 / (60 + rank)</text>
 
       <line x1="478" y1="90" x2="504" y2="90" stroke="#5d686b" stroke-width="1.4" />
       <polygon points="504,90 497,86 497,94" fill="#5d686b" />
@@ -60,7 +61,7 @@
       <!-- LLM + Citations -->
       <rect x="506" y="64" width="150" height="52" rx="4" fill="#0f5f5e" />
       <text x="581" y="84" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#ffffff">Top 4 Chunks → LLM</text>
-      <text x="581" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" fill="#e6f2f1">Answer + [file.md#1]</text>
+      <text x="581" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" fill="#e6f2f1">Answer + [file.md#1]</text>
     </svg>
     <figcaption><strong>Figure 3.1.</strong> Keyword search catches exact names (like <code>ERR_422</code>). Vector search catches paraphrased meaning. RRF blends both lists fairly.</figcaption>
   </figure>
@@ -113,12 +114,15 @@ CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(
 
   <div class="dual-code">
     <div class="code-card ts">
-      <div class="code-head"><span>TypeScript · Chunker + Embeddings + SQLite</span><span class="code-file">ingest.ts (Node 22+)</span></div>
+      <div class="code-head"><span>TypeScript · Chunker + Embeddings</span><span class="code-file">ingest.ts (part 1)</span></div>
       <pre>import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite"; // built into Node 22.5+
 
 export function chunkText(text: string, size = 500, overlap = 80): string[] {
+  if (size &lt;= 0 || overlap &lt; 0 || overlap &gt;= size) {
+    throw new RangeError("Require size &gt; 0 and 0 &lt;= overlap &lt; size.");
+  }
   const clean = text.trim();
   if (!clean) return [];
   const out: string[] = [];
@@ -130,68 +134,47 @@ export function chunkText(text: string, size = 500, overlap = 80): string[] {
 }
 
 export async function embedText(text: string): Promise&lt;number[]&gt; {
-  const base = process.env.AI_BASE_URL ?? "http://localhost:11434/v1";
+  const base = (process.env.AI_BASE_URL ?? "http://localhost:11434/v1")
+    .replace(/\/+$/, "");
   const key = process.env.AI_API_KEY ?? "";
+  // Use nomic-embed-text in .env when running local Ollama.
   const model = process.env.AI_EMBED_MODEL ?? "text-embedding-3-small";
   const res = await fetch(`${base}/embeddings`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+    },
     body: JSON.stringify({ model, input: text }),
+    signal: AbortSignal.timeout(45_000),
   });
   if (!res.ok) throw new Error(`Embed HTTP ${res.status}: ${await res.text()}`);
   const data = await res.json();
-  return data.data[0].embedding as number[];
-}
-
-export async function ingestNotes(dbPath = "copilot.db", dir = "notes") {
-  const db = new DatabaseSync(dbPath);
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS chunks (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      source_file TEXT NOT NULL, chunk_index INTEGER NOT NULL,
-      content TEXT NOT NULL, embedding_json TEXT NOT NULL,
-      UNIQUE(source_file, chunk_index)
-    );
-    CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts
-      USING fts5(content, source_file, chunk_id UNINDEXED);
-  `);
-  db.exec("DELETE FROM chunks; DELETE FROM chunks_fts;");
-  const insChunk = db.prepare(
-    "INSERT INTO chunks (source_file, chunk_index, content, embedding_json) VALUES (?, ?, ?, ?)"
-  );
-  const insFts = db.prepare(
-    "INSERT INTO chunks_fts (content, source_file, chunk_id) VALUES (?, ?, ?)"
-  );
-  for (const file of fs.readdirSync(dir).filter((f) =&gt; f.endsWith(".md"))) {
-    const text = fs.readFileSync(path.join(dir, file), "utf8");
-    const pieces = chunkText(text);
-    for (let i = 0; i &lt; pieces.length; i++) {
-      const vec = await embedText(pieces[i]);
-      const info = insChunk.run(file, i, pieces[i], JSON.stringify(vec));
-      insFts.run(pieces[i], file, Number(info.lastInsertRowid));
-    }
-  }
-  console.log("Ingest complete.");
+  const vec = data?.data?.[0]?.embedding;
+  if (!Array.isArray(vec)) throw new Error("Unexpected embeddings response.");
+  return vec as number[];
 }</pre>
     </div>
 
     <div class="code-card py">
-      <div class="code-head"><span>Python 3.9+ · Chunker + Embeddings + SQLite</span><span class="code-file">ingest.py</span></div>
+      <div class="code-head"><span>Python 3.9+ · Chunker + Embeddings</span><span class="code-file">ingest.py (part 1)</span></div>
       <pre>import json
 import os
 import sqlite3
+import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import List
+from typing import List, Tuple
 
 
 def chunk_text(text: str, size: int = 500, overlap: int = 80) -&gt; List[str]:
+    if size &lt;= 0 or overlap &lt; 0 or overlap &gt;= size:
+        raise ValueError("Require size &gt; 0 and 0 &lt;= overlap &lt; size.")
     clean = text.strip()
     if not clean:
         return []
     out: List[str] = []
-    step = max(1, size - overlap)
-    for start in range(0, len(clean), step):
+    for start in range(0, len(clean), size - overlap):
         out.append(clean[start : start + size])
         if start + size &gt;= len(clean):
             break
@@ -199,50 +182,126 @@ def chunk_text(text: str, size: int = 500, overlap: int = 80) -&gt; List[str]:
 
 
 def embed_text(text: str) -&gt; List[float]:
-    base = os.getenv("AI_BASE_URL", "http://localhost:11434/v1")
+    base = os.getenv("AI_BASE_URL", "http://localhost:11434/v1").rstrip("/")
     key = os.getenv("AI_API_KEY", "")
+    # Use nomic-embed-text in .env when running local Ollama.
     model = os.getenv("AI_EMBED_MODEL", "text-embedding-3-small")
     data = json.dumps({"model": model, "input": text}).encode("utf-8")
     req = urllib.request.Request(
         f"{base}/embeddings",
         data=data,
-        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+        headers={
+            "Authorization": f"Bearer {key}",
+            "Content-Type": "application/json",
+        },
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=45) as resp:
-        return json.loads(resp.read().decode("utf-8"))["data"][0]["embedding"]
+    try:
+        with urllib.request.urlopen(req, timeout=45) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as err:
+        detail = err.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"Embed HTTP {err.code}: {detail}") from err
+    vec = payload["data"][0]["embedding"]
+    if not isinstance(vec, list):
+        raise RuntimeError("Unexpected embeddings response.")
+    return vec</pre>
+    </div>
+  </div>
 
+  <div class="dual-code">
+    <div class="code-card ts">
+      <div class="code-head"><span>TypeScript · Atomic SQLite Ingest (Node 22+)</span><span class="code-file">ingest.ts (part 2)</span></div>
+      <pre>// Append below embedText in ingest.ts (embeds first so errors keep old DB).
+export async function ingestNotes(dbPath = "copilot.db", dir = "notes") {
+  const files = fs.readdirSync(dir).filter((f) =&gt; f.endsWith(".md")).sort();
+  const staged: { file: string; idx: number; piece: string; vec: number[] }[] = [];
+  for (const file of files) {
+    const pieces = chunkText(fs.readFileSync(path.join(dir, file), "utf8"));
+    for (let i = 0; i &lt; pieces.length; i++) {
+      const vec = await embedText(pieces[i]);
+      staged.push({ file, idx: i, piece: pieces[i], vec });
+    }
+  }
+  const db = new DatabaseSync(dbPath);
+  try {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS chunks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        source_file TEXT NOT NULL, chunk_index INTEGER NOT NULL,
+        content TEXT NOT NULL, embedding_json TEXT NOT NULL,
+        UNIQUE(source_file, chunk_index)
+      );
+      CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts
+        USING fts5(content, source_file, chunk_id UNINDEXED);
+    `);
+    const insChunk = db.prepare(
+      "INSERT INTO chunks (source_file, chunk_index, content, embedding_json) "
+      + "VALUES (?, ?, ?, ?)"
+    );
+    const insFts = db.prepare(
+      "INSERT INTO chunks_fts (content, source_file, chunk_id) VALUES (?, ?, ?)"
+    );
+    db.exec("BEGIN");
+    try {
+      db.exec("DELETE FROM chunks; DELETE FROM chunks_fts;");
+      for (const s of staged) {
+        const info = insChunk.run(s.file, s.idx, s.piece, JSON.stringify(s.vec));
+        insFts.run(s.piece, s.file, Number(info.lastInsertRowid));
+      }
+      db.exec("COMMIT");
+    } catch (err) {
+      db.exec("ROLLBACK");
+      throw err;
+    }
+  } finally {
+    db.close();
+  }
+  console.log(`Ingest complete (${staged.length} chunks).`);
+}</pre>
+    </div>
 
+    <div class="code-card py">
+      <div class="code-head"><span>Python 3.9+ · Atomic SQLite Ingest</span><span class="code-file">ingest.py (part 2)</span></div>
+      <pre># Append below embed_text in ingest.py (embeds first so errors keep old DB).
 def ingest_notes(db_path: str = "copilot.db", notes_dir: str = "notes") -&gt; None:
+    notes_path = Path(notes_dir)
+    if not notes_path.is_dir():
+        raise FileNotFoundError(f"Notes folder not found: {notes_dir}")
+    staged: List[Tuple[str, int, str, List[float]]] = []
+    for path in sorted(notes_path.glob("*.md")):
+        for idx, piece in enumerate(chunk_text(path.read_text(encoding="utf-8"))):
+            staged.append((path.name, idx, piece, embed_text(piece)))
+
     conn = sqlite3.connect(db_path)
-    conn.executescript("""
-        CREATE TABLE IF NOT EXISTS chunks (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            source_file TEXT NOT NULL, chunk_index INTEGER NOT NULL,
-            content TEXT NOT NULL, embedding_json TEXT NOT NULL,
-            UNIQUE(source_file, chunk_index)
-        );
-        CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts
-            USING fts5(content, source_file, chunk_id UNINDEXED);
-        DELETE FROM chunks;
-        DELETE FROM chunks_fts;
-    """)
-    for path in sorted(Path(notes_dir).glob("*.md")):
-        pieces = chunk_text(path.read_text(encoding="utf-8"))
-        for idx, piece in enumerate(pieces):
-            vec = embed_text(piece)
-            cur = conn.execute(
-                "INSERT INTO chunks (source_file, chunk_index, content, embedding_json) "
-                "VALUES (?, ?, ?, ?)",
-                (path.name, idx, piece, json.dumps(vec)),
-            )
-            conn.execute(
-                "INSERT INTO chunks_fts (content, source_file, chunk_id) VALUES (?, ?, ?)",
-                (piece, path.name, cur.lastrowid),
-            )
-    conn.commit()
-    conn.close()
-    print("Ingest complete.")</pre>
+    try:
+        conn.executescript("""
+            CREATE TABLE IF NOT EXISTS chunks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                source_file TEXT NOT NULL, chunk_index INTEGER NOT NULL,
+                content TEXT NOT NULL, embedding_json TEXT NOT NULL,
+                UNIQUE(source_file, chunk_index)
+            );
+            CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts
+                USING fts5(content, source_file, chunk_id UNINDEXED);
+        """)
+        with conn:
+            conn.execute("DELETE FROM chunks")
+            conn.execute("DELETE FROM chunks_fts")
+            for name, idx, piece, vec in staged:
+                cur = conn.execute(
+                    "INSERT INTO chunks (source_file, chunk_index, content, "
+                    "embedding_json) VALUES (?, ?, ?, ?)",
+                    (name, idx, piece, json.dumps(vec)),
+                )
+                conn.execute(
+                    "INSERT INTO chunks_fts (content, source_file, chunk_id) "
+                    "VALUES (?, ?, ?)",
+                    (piece, name, cur.lastrowid),
+                )
+    finally:
+        conn.close()
+    print(f"Ingest complete ({len(staged)} chunks).")</pre>
     </div>
   </div>
 
@@ -259,7 +318,7 @@ def ingest_notes(db_path: str = "copilot.db", notes_dir: str = "notes") -&gt; No
       <span class="sprint-task-tag">Autocomplete OFF</span>
     </div>
     <ul class="checklist">
-      <li><span class="chk-box"></span><span>Run <code>ingestNotes</code> / <code>ingest_notes</code> on your <code>notes/</code> folder to generate <code>copilot.db</code>.</span></li>
+      <li><span class="chk-box"></span><span>Run <code>ingestNotes</code> / <code>ingest_notes</code> on your <code>notes/</code> folder (with <code>.env</code> loaded, e.g. <code>--env-file=.env</code> or <code>load_dotenv()</code>) to generate <code>copilot.db</code>.</span></li>
       <li><span class="chk-box"></span><span>Verify how many rows were saved using Python or SQLite: print <code>COUNT(*)</code> from <code>chunks</code> and the length of the first embedding list (e.g., 1536 or 768).</span></li>
       <li><span class="chk-box"></span><span>Upgrade <code>chunkText</code> so every chunk starts with a tiny header line like <code>[File: sql.md]\n</code> so the embedding knows what file it belongs to.</span></li>
     </ul>
@@ -272,7 +331,7 @@ def ingest_notes(db_path: str = "copilot.db", notes_dir: str = "notes") -&gt; No
 
   <div class="hint-strip">
     <div class="hint-label">Hint (flip page to read)</div>
-    <div class="hint-flipped">To inspect SQLite: SELECT COUNT(*) FROM chunks; and check len(json.loads(embedding_json)) on row 1. Keep overlap smaller than size to avoid an infinite loop.</div>
+    <div class="hint-flipped">To inspect SQLite: SELECT COUNT(*) FROM chunks; and check len(json.loads(embedding_json)) on row 1. Keep overlap smaller than size (and size &gt; 0) to avoid an error or infinite loop.</div>
   </div>
 
   <!-- SPRINT 2.2 -->
@@ -291,7 +350,7 @@ def ingest_notes(db_path: str = "copilot.db", notes_dir: str = "notes") -&gt; No
       Picture each embedding list as an arrow pointing out from the center of a map. Two sentences about "SQL indexing" point almost the same way. A sentence about "banana bread" points somewhere else.
     </p>
     <p>
-      <strong>Cosine similarity</strong> measures the angle between two arrows. A score near <code>1.0</code> means very similar meaning. Near <code>0.0</code> means unrelated. The math is just three simple steps: multiply matching pairs and add them up (<em>dot product</em>), divide by each arrow's length (<em>magnitude</em>).
+      <strong>Cosine similarity</strong> measures the angle between two arrows. A score near <code>1.0</code> means very similar meaning. Near <code>0.0</code> means unrelated. Near <code>-1.0</code> means opposite direction. The math is just three simple steps: multiply matching pairs and add them up (<em>dot product</em>), divide by each arrow's length (<em>magnitude</em>).
     </p>
   </div>
 
@@ -372,7 +431,7 @@ def cosine_similarity(a: List[float], b: List[float]) -&gt; float:
 
   <div class="dual-code">
     <div class="code-card ts">
-      <div class="code-head"><span>TypeScript · Hybrid Search + RRF (Copilot v2)</span><span class="code-file">hybridRag.ts</span></div>
+      <div class="code-head"><span>TypeScript · Hybrid Search + RRF</span><span class="code-file">hybridRag.ts (part 1)</span></div>
       <pre>import { DatabaseSync } from "node:sqlite";
 import { embedText } from "./ingest";
 import { cosineSimilarity } from "./search";
@@ -381,59 +440,58 @@ import { rawChat } from "./llmClient";
 type Hit = { id: number; file: string; idx: number; content: string; score: number };
 
 function safeFtsQuery(q: string): string {
-  const words = q.replace(/[^a-zA-Z0-9_ ]/g, " ").trim().split(/\s+/).filter(Boolean);
-  return words.map((w) =&gt; `"${w}"`).join(" OR ");
+  const words = q.replace(/[^a-zA-Z0-9_ ]/g, " ").trim().split(/\s+/);
+  return words.filter(Boolean).map((w) =&gt; `"${w}"`).join(" OR ");
 }
 
-export async function hybridSearch(query: string, dbPath = "copilot.db", topK = 4): Promise&lt;Hit[]&gt; {
-  const db = new DatabaseSync(dbPath);
-  const all = db.prepare("SELECT id, source_file, chunk_index, content, embedding_json FROM chunks").all() as any[];
+export async function hybridSearch(
+  query: string, dbPath = "copilot.db", topK = 4
+): Promise&lt;Hit[]&gt; {
   const qVec = await embedText(query);
+  const ftsQ = safeFtsQuery(query);
+  const db = new DatabaseSync(dbPath);
+  let all: any[], ftsRanked: any[];
+  try {
+    all = db.prepare(
+      "SELECT id, source_file, chunk_index, content, embedding_json FROM chunks"
+    ).all() as any[];
+    // FTS5 bm25() returns negative scores; lower (more negative) is better.
+    ftsRanked = ftsQ
+      ? (db.prepare(
+          "SELECT chunk_id AS id FROM chunks_fts WHERE chunks_fts MATCH ? "
+          + "ORDER BY bm25(chunks_fts) LIMIT 15"
+        ).all(ftsQ) as any[])
+      : [];
+  } finally { db.close(); }
 
+  const byId = new Map(all.map((r) =&gt; [r.id, r]));
   const vecRanked = all
-    .map((r) =&gt; ({ id: r.id, score: cosineSimilarity(qVec, JSON.parse(r.embedding_json)) }))
+    .map((r) =&gt; ({
+      id: r.id, score: cosineSimilarity(qVec, JSON.parse(r.embedding_json)),
+    }))
     .sort((a, b) =&gt; b.score - a.score)
     .slice(0, 15);
 
-  const ftsQ = safeFtsQuery(query);
-  const ftsRanked = ftsQ
-    ? (db.prepare("SELECT chunk_id AS id FROM chunks_fts WHERE chunks_fts MATCH ? ORDER BY bm25(chunks_fts) LIMIT 15").all(ftsQ) as any[])
-    : [];
-
   const rrf = new Map&lt;number, number&gt;();
-  vecRanked.forEach((r, i) =&gt; rrf.set(r.id, (rrf.get(r.id) ?? 0) + 1 / (60 + i + 1)));
-  ftsRanked.forEach((r, i) =&gt; rrf.set(r.id, (rrf.get(r.id) ?? 0) + 1 / (60 + i + 1)));
-
-  const byId = new Map(all.map((r) =&gt; [r.id, r]));
-  return [...rrf.entries()]
-    .sort((a, b) =&gt; b[1] - a[1])
-    .slice(0, topK)
-    .map(([id, score]) =&gt; {
-      const r = byId.get(id)!;
-      return { id, file: r.source_file, idx: r.chunk_index, content: r.content, score };
-    });
-}
-
-export async function answerWithCitations(question: string): Promise&lt;string&gt; {
-  const hits = await hybridSearch(question);
-  const context = hits.map((h) =&gt; `[${h.file}#${h.idx}]\n${h.content}`).join("\n\n---\n\n");
-  const res = await rawChat({
-    temperature: 0,
-    messages: [
-      {
-        role: "system",
-        content: "Answer ONLY using the sources below. Cite every fact inline like "
-          + "[file.md#0]. If the sources do not contain the answer, say 'I do not know from your notes.'",
-      },
-      { role: "user", content: `Sources:\n${context}\n\nQuestion: ${question}` },
-    ],
+  vecRanked.forEach((r, i) =&gt;
+    rrf.set(r.id, (rrf.get(r.id) ?? 0) + 1 / (60 + i + 1)));
+  ftsRanked.forEach((r, i) =&gt; {
+    if (byId.has(r.id)) {
+      rrf.set(r.id, (rrf.get(r.id) ?? 0) + 1 / (60 + i + 1));
+    }
   });
-  return res.choices[0].message.content ?? "";
+  return [...rrf.entries()].sort((a, b) =&gt; b[1] - a[1]).slice(0, topK)
+    .flatMap(([id, score]) =&gt; {
+      const r = byId.get(id);
+      if (!r) return [];
+      return [{ id, file: r.source_file, idx: r.chunk_index,
+        content: r.content, score: Number(score.toFixed(5)) }];
+    });
 }</pre>
     </div>
 
     <div class="code-card py">
-      <div class="code-head"><span>Python 3.9+ · Hybrid Search + RRF (Copilot v2)</span><span class="code-file">hybrid_rag.py</span></div>
+      <div class="code-head"><span>Python 3.9+ · Hybrid Search + RRF</span><span class="code-file">hybrid_rag.py (part 1)</span></div>
       <pre>import json
 import re
 import sqlite3
@@ -448,67 +506,106 @@ def safe_fts_query(q: str) -&gt; str:
     return " OR ".join(f'"{w}"' for w in words)
 
 
-def hybrid_search(query: str, db_path: str = "copilot.db", top_k: int = 4) -&gt; List[Dict[str, Any]]:
+def hybrid_search(
+    query: str, db_path: str = "copilot.db", top_k: int = 4
+) -&gt; List[Dict[str, Any]]:
+    q_vec = embed_text(query)
+    fts_q = safe_fts_query(query)
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
-    rows = conn.execute(
-        "SELECT id, source_file, chunk_index, content, embedding_json FROM chunks"
-    ).fetchall()
-    q_vec = embed_text(query)
-
-    vec_ranked = sorted(
-        [(r["id"], cosine_similarity(q_vec, json.loads(r["embedding_json"]))) for r in rows],
-        key=lambda pair: pair[1],
-        reverse=True,
-    )[:15]
-
-    fts_q = safe_fts_query(query)
-    fts_rows = (
-        conn.execute(
-            "SELECT chunk_id AS id FROM chunks_fts WHERE chunks_fts MATCH ? "
-            "ORDER BY bm25(chunks_fts) LIMIT 15",
-            (fts_q,),
+    try:
+        rows = conn.execute(
+            "SELECT id, source_file, chunk_index, content, embedding_json "
+            "FROM chunks"
         ).fetchall()
-        if fts_q
-        else []
-    )
-    conn.close()
+        # FTS5 bm25() returns negative scores; lower is better.
+        fts_rows = (
+            conn.execute(
+                "SELECT chunk_id AS id FROM chunks_fts "
+                "WHERE chunks_fts MATCH ? ORDER BY bm25(chunks_fts) LIMIT 15",
+                (fts_q,),
+            ).fetchall()
+            if fts_q else []
+        )
+    finally:
+        conn.close()
 
+    by_id = {r["id"]: r for r in rows}
+    vec_ranked = sorted(
+        [(r["id"], cosine_similarity(q_vec, json.loads(r["embedding_json"])))
+         for r in rows],
+        key=lambda pair: pair[1], reverse=True,
+    )[:15]
     rrf: Dict[int, float] = {}
     for rank, (cid, _) in enumerate(vec_ranked, start=1):
         rrf[cid] = rrf.get(cid, 0.0) + 1.0 / (60 + rank)
     for rank, r in enumerate(fts_rows, start=1):
         cid = int(r["id"])
-        rrf[cid] = rrf.get(cid, 0.0) + 1.0 / (60 + rank)
-
-    by_id = {r["id"]: r for r in rows}
+        if cid in by_id:
+            rrf[cid] = rrf.get(cid, 0.0) + 1.0 / (60 + rank)
     top_ids = sorted(rrf.items(), key=lambda pair: pair[1], reverse=True)[:top_k]
     return [
-        {
-            "id": cid,
-            "file": by_id[cid]["source_file"],
-            "idx": by_id[cid]["chunk_index"],
-            "content": by_id[cid]["content"],
-            "score": round(score, 5),
-        }
+        {"id": cid, "file": by_id[cid]["source_file"],
+         "idx": by_id[cid]["chunk_index"], "content": by_id[cid]["content"],
+         "score": round(score, 5)}
         for cid, score in top_ids
-    ]
+    ]</pre>
+    </div>
+  </div>
 
+  <div class="dual-code">
+    <div class="code-card ts">
+      <div class="code-head"><span>TypeScript · Grounded Answer with Citations (Copilot v2)</span><span class="code-file">hybridRag.ts (part 2)</span></div>
+      <pre>// Append below hybridSearch in hybridRag.ts.
+export async function answerWithCitations(
+  question: string, dbPath = "copilot.db"
+): Promise&lt;string&gt; {
+  const hits = await hybridSearch(question, dbPath);
+  if (hits.length === 0) return "I do not know from your notes.";
+  const context = hits
+    .map((h) =&gt; `[${h.file}#${h.idx}]\n${h.content}`)
+    .join("\n\n---\n\n");
+  const res = await rawChat({
+    temperature: 0,
+    messages: [
+      {
+        role: "system",
+        content: "Answer ONLY using the sources below. Cite every fact inline "
+          + "like [file.md#0]. If the sources do not contain the answer, say "
+          + "'I do not know from your notes.'",
+      },
+      { role: "user", content: `Sources:\n${context}\n\nQuestion: ${question}` },
+    ],
+  });
+  return res.choices[0].message.content ?? "";
+}</pre>
+    </div>
 
-def answer_with_citations(question: str) -&gt; str:
-    hits = hybrid_search(question)
-    context = "\n\n---\n\n".join(f"[{h['file']}#{h['idx']}]\n{h['content']}" for h in hits)
+    <div class="code-card py">
+      <div class="code-head"><span>Python 3.9+ · Grounded Answer with Citations (Copilot v2)</span><span class="code-file">hybrid_rag.py (part 2)</span></div>
+      <pre># Append below hybrid_search in hybrid_rag.py.
+def answer_with_citations(question: str, db_path: str = "copilot.db") -&gt; str:
+    hits = hybrid_search(question, db_path)
+    if not hits:
+        return "I do not know from your notes."
+    context = "\n\n---\n\n".join(
+        f"[{h['file']}#{h['idx']}]\n{h['content']}" for h in hits
+    )
     res = raw_chat({
         "temperature": 0,
         "messages": [
             {
                 "role": "system",
                 "content": (
-                    "Answer ONLY using the sources below. Cite every fact inline like "
-                    "[file.md#0]. If the answer is missing, say 'I do not know from your notes.'"
+                    "Answer ONLY using the sources below. Cite every fact "
+                    "inline like [file.md#0]. If the sources do not contain "
+                    "the answer, say 'I do not know from your notes.'"
                 ),
             },
-            {"role": "user", "content": f"Sources:\n{context}\n\nQuestion: {question}"},
+            {
+                "role": "user",
+                "content": f"Sources:\n{context}\n\nQuestion: {question}",
+            },
         ],
     })
     return res["choices"][0]["message"]["content"] or ""</pre>
